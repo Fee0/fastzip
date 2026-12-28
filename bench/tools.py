@@ -2,7 +2,7 @@
 
   python tools.py <zipflare.exe> [rounds] [sets]
 """
-import json, pathlib, shutil, statistics, subprocess, sys, time
+import json, pathlib, random, shutil, statistics, subprocess, sys, time
 
 B = pathlib.Path(__file__).parent.resolve()
 C, W = B / "corpus", B / "work"
@@ -34,7 +34,7 @@ for s in sys.argv[3].split(",") if len(sys.argv) > 3 else M:
     W.mkdir()
     mb, times, sizes = M[s]["bytes"] / 1e6, {}, {}
     for i in range(rounds):
-        order = list(ZIP)[i % 3 :] + list(ZIP)[: i % 3]
+        order = random.sample(list(ZIP), len(ZIP))  # A fixed order favours whoever follows a multi-threaded program.
         for t in order:
             z = W / f"{t}.zip"
             z.unlink(missing_ok=True)

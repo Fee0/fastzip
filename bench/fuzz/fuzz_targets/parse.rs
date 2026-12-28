@@ -12,9 +12,17 @@ fuzz_target!(|data: &[u8]| {
     let mut all_fine = true;
     for entry in archive.entries() {
         let _ = (entry.modified(), archive.entry(entry.name()).is_some());
+        let mut pieces = Vec::new();
+        let in_pieces = archive.reader().read_to(entry, &mut pieces);
         match archive.reader().read(entry) {
-            Ok(content) => assert_eq!(content.len() as u64, entry.size()),
-            Err(_) => all_fine = false,
+            Ok(content) => {
+                assert_eq!(content.len() as u64, entry.size());
+                assert!(in_pieces.is_ok() && pieces == content);
+            }
+            Err(_) => {
+                assert!(in_pieces.is_err());
+                all_fine = false;
+            }
         }
     }
     let one = Extractor::new().threads(Threads::Exactly(std::num::NonZeroUsize::MIN));

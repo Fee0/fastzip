@@ -2,11 +2,25 @@
 
 Measures how fast Rust libraries unzip and zip the same data. Results: [results/RESULTS.md](results/RESULTS.md).
 
-    python make_corpus.py        # downloads about 135 MB, builds corpus/
+    python make_corpus.py        # downloads about 200 MB, builds corpus/
     ./build.sh                   # one release build per library (Git Bash on Windows)
     python run.py                # about 60 min, one job at a time; appends to results/results.jsonl
     python run.py --noisy --seed 1   # repeat multi-threaded and noisy cases
     python report.py
+
+More scripts, all for fastzip itself:
+
+| Script | What it does |
+|---|---|
+| `compare.py` | fastzip and its best rival libraries, taking turns in random order; the fairest speed comparison |
+| `tools.py <zipflare.exe>` | whole programs: fastzip, Zipflare and 7-Zip |
+| `levels.py <zipflare.exe>` | speed and size at the fastest, default and smallest level |
+| `linux.sh` | fastzip and pigz on Linux |
+| `linux_small.py [rounds] [sets]` | unzipping many small files on Linux, where disk times are steady |
+| `proof/exchange.py [zipflare.exe]` | archives exchanged with 7-Zip, Info-ZIP, Windows tar, Explorer, .NET, PowerShell, Python and Zipflare |
+| `proof/limits.py [folder]` | files over 4 GB, 70,000 files, and peak memory |
+| `proof/interrupt.py` | Ctrl+C at different moments, and what is left behind |
+| `fuzz/run.sh [seconds]` | fuzzing on Linux: any bytes, crafted indexes, and round trips checked by C libdeflate |
 
 ## Test sets
 
@@ -19,7 +33,21 @@ Measures how fast Rust libraries unzip and zip the same data. Results: [results/
 | tiny | 8,000 | 2 MB | Synthetic JSON records of about 260 bytes; per-entry overhead |
 | incompressible | 10 | 58 MB | Random bytes, stored in the archive for unzip tests |
 
+| media | 8 | 72 MB | Photos from Wikimedia Commons, the Sintel trailer and a .tgz; already compressed, but real |
+
 Archives for the unzip tests are written by Python's `zipfile` at level 6.
+
+## Where fastzip stands (2026-12-28)
+
+- **Libraries, Windows:** ahead of the best rival in 53 of 56 cases of `compare.py`. Behind when unzipping many small files
+  to disk: `tiny` 0.75x on one thread and 0.96x on all, `source` 0.81x on one thread. The rivals ahead there
+  (`zip-codec`, `piz`) don't restore timestamps; that costs fastzip about 20% on `tiny`.
+- **Libraries, Linux, small files:** ahead for `tiny` (83 ms, `piz` 88) and `source` on one thread (315 ms, `zip-codec` 388),
+  just behind for `source` on all threads (94 ms, `ripzip` 88).
+- **Programs, Windows:** ahead of Zipflare and 7-Zip in all 21 cases of `tools.py`.
+- **pigz, Linux:** one 100 MB text file at 577 MB/s against 255 for `pigz -6`, output 0.4% larger.
+- **Size:** `tiny.zip` is 8% larger than the `zip` crate's, because each file carries an exact timestamp.
+  All other sets are equal or smaller.
 
 ## Method
 
@@ -35,7 +63,11 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 - Rayon variants of `rawzip` and `piz` are loops written here (for `piz`, following its README).
 - `munzip`, `s-zip` and `unzipper` only read files, so their in-memory unzip includes reading a cached file.
 
-`ldeflate` was added on 2026-12-28, in one pass; it only zips from memory.
+- fastzip hands out entries over 1 MiB in pieces and smaller ones at once.
+
+`ldeflate`, `fastzip` and the `media` set were added on 2026-12-28, in one pass each, so `results/RESULTS.md`
+compares runs from different times. Where that matters, trust `results/compare.jsonl`.
+Take turns in random order when comparing programs: in a fixed order, whoever follows a multi-threaded program differs.
 The experiments that prepare fastzip are in [spikes/](spikes/README.md).
 
 ## zlib-ng on Windows
@@ -69,4 +101,4 @@ ran at 22 MB/s instead of 87. `build.sh` uses Ninja to avoid this. Anyone enabli
   unzip `tiny` 3.2x parallel and 1.5x single-threaded, unzip `source` 1.9x and 1.2x; every other disk case within about 6%.
 - Parallel unzip of `source` and `incompressible` stays noisy (typical interquartile range 60-75% of the median),
   so small differences there mean nothing.
-- Input files were in the OS cache, so these are not cold-disk numbers. Memory use was not measured.
+- Input files were in the OS cache, so these are not cold-disk numbers. Memory was only measured for fastzip (`proof/limits.py`).

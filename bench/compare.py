@@ -6,7 +6,7 @@ File watchers and Defender disturb runs that create many files by seconds at a t
 spreads that over all of them. The rivals of each case are its fastest libraries in results.jsonl.
 Pooled times are appended to results/compare.jsonl.
 """
-import argparse, json, statistics
+import argparse, json, random, statistics
 import run
 
 if __name__ == "__main__":
@@ -30,7 +30,7 @@ if __name__ == "__main__":
                 cases = [("fastzip", "fastzip" if mt else "fastzip[1 thread]")] + [(r["lib"], r["variant"]) for r in rows[: a.rivals]]
                 times, size = {v: [] for _, v in cases}, {}
                 for i in range(a.rounds):
-                    for lib, v in cases[i % len(cases):] + cases[: i % len(cases)]:
+                    for lib, v in random.sample(cases, len(cases)):
                         exe = run.B / "target" / "release" / f"bench-{lib}.exe"
                         r = run.one(exe, {"variant": v, "mt": mt, "op": op}, st)
                         if r.get("error"):
