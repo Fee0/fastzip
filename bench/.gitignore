@@ -2,3 +2,4 @@
 /target/
 /work/
 Cargo.lock
+__pycache__/

@@ -1,6 +1,10 @@
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use crate::Error;
+
+#[cfg(windows)]
+const REPLACEMENT: &str = "_";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) struct SafePath(String);
@@ -17,15 +21,26 @@ impl SafePath {
             if component.is_empty() || component == "." {
                 continue;
             }
-            if component == ".." || !is_valid_file_name(component) {
+            if component == ".." {
                 return refuse();
             }
+            let Some(component) = usable_file_name(component) else {
+                return refuse();
+            };
             if !path.is_empty() {
                 path.push(std::path::MAIN_SEPARATOR);
             }
-            path.push_str(component);
+            path.push_str(&component);
         }
         Ok((!path.is_empty()).then_some(Self(path)))
+    }
+
+    pub(super) fn differs_from(&self, name: &str) -> bool {
+        let is_separator = |c| c == '/' || cfg!(windows) && c == '\\';
+        let wanted = name
+            .split(is_separator)
+            .filter(|component| !matches!(*component, "" | "."));
+        !self.0.split(std::path::MAIN_SEPARATOR).eq(wanted)
     }
 
     pub(super) fn parent(&self) -> Option<&str> {
@@ -57,7 +72,7 @@ impl SafePath {
                 ".." => parents += 1,
                 name => {
                     has_left_parents = true;
-                    if !is_valid_file_name(name) {
+                    if usable_file_name(name).is_none_or(|usable| usable != name) {
                         return false;
                     }
                 }
@@ -68,10 +83,20 @@ impl SafePath {
 }
 
 #[cfg(windows)]
-fn is_valid_file_name(name: &str) -> bool {
+fn usable_file_name(name: &str) -> Option<Cow<'_, str>> {
     const RESERVED_CHARACTERS: &[char] = &['<', '>', ':', '"', '|', '?', '*'];
     let is_reserved = |c: char| c.is_control() || RESERVED_CHARACTERS.contains(&c);
-    !name.contains(is_reserved) && !name.ends_with(['.', ' ']) && !is_device_name(name)
+    let mut usable = Cow::Borrowed(name);
+    if name.contains(is_reserved) {
+        usable = name.replace(is_reserved, REPLACEMENT).into();
+    }
+    if usable.ends_with(['.', ' ']) {
+        usable.to_mut().push_str(REPLACEMENT);
+    }
+    if is_device_name(&usable) {
+        usable.to_mut().insert_str(0, REPLACEMENT);
+    }
+    Some(usable)
 }
 
 #[cfg(windows)]
@@ -88,8 +113,8 @@ fn is_device_name(name: &str) -> bool {
 }
 
 #[cfg(not(windows))]
-fn is_valid_file_name(name: &str) -> bool {
-    !name.contains('\0')
+fn usable_file_name(name: &str) -> Option<Cow<'_, str>> {
+    (!name.contains('\0')).then_some(Cow::Borrowed(name))
 }
 
 #[cfg(test)]
@@ -119,25 +144,34 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn names_with_a_special_meaning_on_windows_are_refused() {
-        for name in [
-            "C:/a",
-            "a:stream",
-            "NUL",
-            "nul.txt",
-            "a/COM1.log",
-            "LPT¹",
-            "a.",
-            "a ",
-            "\\a",
-            "..\\a",
-            "a\\..\\..\\b",
-            "what?",
-        ] {
+    fn backslashes_cannot_be_used_to_leave_the_target_folder_on_windows() {
+        for name in ["\\a", "..\\a", "a\\..\\..\\b"] {
             assert!(is_refused(name), "{name}");
         }
-        for name in ["console.txt", "COM10", "nullable", ".hidden", "über.txt"] {
-            assert!(!is_refused(name), "{name}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn names_windows_cannot_store_are_changed_and_reported() {
+        for (name, usable) in [
+            ("C:/a", "C_\\a"),
+            ("a:stream", "a_stream"),
+            ("what?", "what_"),
+            ("NUL", "_NUL"),
+            ("nul.txt", "_nul.txt"),
+            ("a/COM1.log", "a\\_COM1.log"),
+            ("LPT¹", "_LPT¹"),
+            ("a.", "a._"),
+            (".. ", ".. _"),
+            ("...", "..._"),
+        ] {
+            let path = SafePath::check(name).unwrap().unwrap();
+            assert_eq!(path.as_str(), usable);
+            assert!(path.differs_from(name), "{name}");
+        }
+        for name in ["console.txt", "COM10", "nullable", ".hidden", "./über//x"] {
+            let path = SafePath::check(name).unwrap().unwrap();
+            assert!(!path.differs_from(name), "{name}");
         }
     }
 

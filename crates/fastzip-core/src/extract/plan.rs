@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
+use std::path::Path;
 use std::sync::OnceLock;
 
 use super::path::SafePath;
 use crate::archive::{Archive, Entry};
 use crate::filter::NameFilter;
 use crate::format::{ArchiveOffset, BlockSize, UncompressedLen};
-use crate::{EntryKind, Error, Method};
+use crate::{EntryKind, Error, Method, Warning};
 
 const FILES_WRITTEN_SIDE_BY_SIDE: usize = 16;
 const BATCH_LEN_BYTES: u64 = 512 << 10;
@@ -81,6 +82,18 @@ impl<'a> Selection<'a> {
             }
         }
         Ok(folders)
+    }
+
+    pub(super) fn renamed(&self, root: &Path) -> Vec<Warning> {
+        [&self.files, &self.symlinks, &self.directories]
+            .into_iter()
+            .flatten()
+            .filter(|selected| selected.path.differs_from(selected.entry.name()))
+            .map(|selected| Warning::Renamed {
+                name: selected.entry.name().to_owned(),
+                path: selected.path.inside(root),
+            })
+            .collect()
     }
 
     pub(super) fn total_bytes(&self) -> u64 {

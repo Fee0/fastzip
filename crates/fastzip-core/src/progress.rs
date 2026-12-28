@@ -15,6 +15,7 @@ pub enum Warning {
     SkippedArchiveItself(PathBuf),
     SkippedSpecialFile(PathBuf),
     SymlinkNotCreated(PathBuf),
+    Renamed { name: String, path: PathBuf },
 }
 
 impl std::fmt::Display for Warning {
@@ -25,6 +26,9 @@ impl std::fmt::Display for Warning {
             }
             Self::SkippedSpecialFile(path) => {
                 write!(f, "skipped '{}': not a regular file", path.display())
+            }
+            Self::Renamed { name, path } => {
+                write!(f, "'{name}' is stored as '{}'", path.display())
             }
             Self::SymlinkNotCreated(path) => write!(
                 f,

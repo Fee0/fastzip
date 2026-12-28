@@ -1,7 +1,7 @@
 use std::ops::Range;
 
 use super::bytes::{Cursor, PutLittleEndian};
-use super::name::{self, EntryName};
+use super::name::{self, Backslash, EntryName};
 use super::zip64::{ZIP64_EXTRA_ID, ZipField32, is_escaped_u32};
 use super::{ArchiveOffset, CompressedLen, FormatError, Timestamp, UncompressedLen};
 
@@ -16,7 +16,9 @@ const TIMESTAMP_EXTRA_LEN: u16 = 5;
 const TIMESTAMP_HAS_MODIFIED: u8 = 1;
 const VERSION_DEFLATE: u16 = 20;
 const VERSION_ZIP64: u16 = 45;
+const CREATED_ON_DOS: u16 = 0;
 const CREATED_ON_UNIX: u16 = 3;
+const CREATED_ON_NTFS: u16 = 10;
 const FLAG_ENCRYPTED: u16 = 1;
 const FLAG_DESCRIPTOR: u16 = 1 << 3;
 const FLAG_UTF8: u16 = 1 << 11;
@@ -280,7 +282,15 @@ impl ClaimedEntry {
         let external_attributes = cursor.u32()?;
         let offset_field = cursor.u32()?;
         let name_start = names.len();
-        name::decode_onto(names, cursor.take(name_len.into())?, flags & FLAG_UTF8 != 0);
+        name::decode_onto(
+            names,
+            cursor.take(name_len.into())?,
+            flags & FLAG_UTF8 != 0,
+            match made_by >> 8 {
+                CREATED_ON_DOS | CREATED_ON_NTFS => Backslash::Separator,
+                _ => Backslash::Character,
+            },
+        );
         let name = name_start..names.len();
         let extra = cursor.take(extra_len.into())?;
         cursor.skip(comment_len.into())?;

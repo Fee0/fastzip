@@ -128,6 +128,7 @@ impl<'h> Extractor<'h> {
             existing: self.existing_files,
         };
         let mut summary = self.run(archive, &selection, &target)?;
+        summary.warnings = selection.renamed(root);
         for link in &selection.symlinks {
             self.create_symlink(archive, link, root, &mut summary)?;
         }

@@ -63,11 +63,27 @@ impl EntryName {
     }
 }
 
-pub(super) fn decode_onto(names: &mut String, bytes: &[u8], is_marked_utf8: bool) {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Backslash {
+    Separator,
+    Character,
+}
+
+pub(super) fn decode_onto(
+    names: &mut String,
+    bytes: &[u8],
+    is_marked_utf8: bool,
+    backslash: Backslash,
+) {
+    let start = names.len();
     match std::str::from_utf8(bytes) {
         Ok(name) if is_marked_utf8 || name.is_ascii() => names.push_str(name),
         _ if is_marked_utf8 => names.push_str(&String::from_utf8_lossy(bytes)),
         _ => names.extend(bytes.iter().map(|&byte| decode_cp437(byte))),
+    }
+    if backslash == Backslash::Separator && names[start..].contains('\\') {
+        let with_slashes = names[start..].replace('\\', "/");
+        names.replace_range(start.., &with_slashes);
     }
 }
 
@@ -101,8 +117,21 @@ mod tests {
     #[test]
     fn old_dos_names_are_read_as_cp437() {
         let mut names = String::new();
-        decode_onto(&mut names, b"\x81ber.txt", false);
-        decode_onto(&mut names, "über.txt".as_bytes(), true);
+        decode_onto(&mut names, b"\x81ber.txt", false, Backslash::Character);
+        decode_onto(
+            &mut names,
+            "über.txt".as_bytes(),
+            true,
+            Backslash::Character,
+        );
         assert_eq!(names, "über.txtüber.txt");
+    }
+
+    #[test]
+    fn backslashes_separate_folders_only_in_archives_made_on_windows() {
+        let mut names = String::new();
+        decode_onto(&mut names, b"a\\b\\", false, Backslash::Separator);
+        decode_onto(&mut names, b"c\\d", false, Backslash::Character);
+        assert_eq!(names, "a/b/c\\d");
     }
 }
