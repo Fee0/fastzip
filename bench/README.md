@@ -39,9 +39,14 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 
 ## Where fastzip stands (2026-12-28)
 
-- **Libraries, Windows:** ahead of the best rival in 53 of 56 cases of `compare.py`. Behind when unzipping many small files
-  to disk: `tiny` 0.75x on one thread and 0.96x on all, `source` 0.81x on one thread. On all threads the reason is
-  that the rivals don't restore timestamps, which costs fastzip about 25% there. On one thread that explains only part of it.
+- **Libraries, Windows:** ahead of the best rival in 54 of 56 cases of `compare.py`. The other two are unzipping many small
+  files to disk on all threads: `tiny` 0.84x and `source` 0.93x.
+- **Why those two:** fastzip restores timestamps, and no other library here does (checked on the extracted files).
+  Without them (`fastzip[no timestamps]`) `tiny` is level at 1.00x. The bare Windows calls for creating, writing and
+  dating these files take as long as fastzip does. `source` is too noisy to rank: skipping timestamps came out
+  slower (0.67x), while fastzip had the best single runs.
+- **`zip-codec`** counts as multi-threaded for unzipping to disk, as its async runtime keeps 7 threads busy there.
+  It used to be listed as single-threaded, where it was ahead of fastzip.
 - **Libraries, Linux, many small files (`results/linux.txt`):** ahead or even, except `source` on all threads
   (93 ms, `ripzip` 87).
 - **Programs, Windows:** ahead of Zipflare and 7-Zip in all 21 cases of `tools.py`, at default level against `-mx1` for 7-Zip.

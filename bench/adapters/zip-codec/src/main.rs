@@ -33,7 +33,8 @@ fn create(dir: &std::path::Path, out: &std::path::Path, par: usize) -> Res {
 fn main() {
     harness::main(&[
         ("zip-codec", false, Op::Read(read)),
-        ("zip-codec", false, Op::Extract(extract)),
+        // Tokio runs its file operations on a thread pool: 7 busy threads while extracting.
+        ("zip-codec", true, Op::Extract(extract)),
         ("zip-codec", false, Op::Create(|d, _, o| create(d, o, 1))),
         ("zip-codec+parallelism(16)", true, Op::Create(|d, _, o| create(d, o, 16))),
     ])

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use fastzip_core::{
-    Archive, CancelToken, Compressor, EntryKind, ExtractSummary, Extractor, Warning,
+    Archive, CancelToken, Compressor, EntryKind, ExtractSummary, Extractor, Timestamps, Warning,
 };
 
 use crate::arguments::{
@@ -90,6 +90,9 @@ fn extract(
     }
     for pattern in exclude {
         extractor = extractor.exclude(forward_slashes(pattern));
+    }
+    if arguments.no_timestamps {
+        extractor = extractor.timestamps(Timestamps::Ignore);
     }
     if let Some(limit) = arguments.max_size {
         extractor = extractor.max_total_bytes(limit);

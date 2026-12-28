@@ -361,6 +361,40 @@ fn modification_times_and_folders_survive_a_round_trip() {
 }
 
 #[test]
+fn ignored_timestamps_leave_files_and_folders_with_the_current_time() {
+    let source = TempDir::new().unwrap();
+    let input = source.path().join("input");
+    let old: SystemTime = UNIX_EPOCH + Duration::from_secs(1_500_000_001);
+    fs::create_dir(&input).unwrap();
+    for (name, len) in [("small", 10), ("large", 3 * MIB)] {
+        fs::write(input.join(name), repetitive_text(len)).unwrap();
+        let file = fs::File::options().write(true).open(input.join(name));
+        file.unwrap().set_modified(old).unwrap();
+    }
+    open_folder(&input)
+        .and_then(|folder| folder.set_modified(old))
+        .unwrap();
+    let bytes = crate::Compressor::new()
+        .compress_to_writer([&input], Vec::new())
+        .unwrap()
+        .1;
+    let archive = Archive::from_bytes(bytes).unwrap();
+    for (timestamps, expects_old) in [(Timestamps::Restore, true), (Timestamps::Ignore, false)] {
+        let output = TempDir::new().unwrap();
+        Extractor::new()
+            .timestamps(timestamps)
+            .extract(&archive, output.path())
+            .unwrap();
+        for name in ["input", "input/small", "input/large"] {
+            let modified = fs::metadata(output.path().join(name))
+                .and_then(|metadata| metadata.modified())
+                .unwrap();
+            assert_eq!(modified == old, expects_old, "{name}");
+        }
+    }
+}
+
+#[test]
 fn limits_are_checked_before_anything_is_written() {
     let bytes = packed_by_us(&varied_files(), Level::default());
     let archive = Archive::from_bytes(bytes).unwrap();

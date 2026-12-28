@@ -55,3 +55,10 @@ pub enum ExistingFiles {
     Overwrite,
     Skip,
 }
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Timestamps {
+    #[default]
+    Restore,
+    Ignore,
+}

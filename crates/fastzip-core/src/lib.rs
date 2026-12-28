@@ -16,5 +16,5 @@ pub use compress::{CompressSummary, Compressor, Input, compress};
 pub use error::{Action, Error};
 pub use extract::{ExtractSummary, Extractor, extract};
 pub use format::{EntryKind, FormatError, Method};
-pub use options::{ExistingFiles, Level, Threads};
+pub use options::{ExistingFiles, Level, Threads, Timestamps};
 pub use progress::{CancelToken, Event, Warning};

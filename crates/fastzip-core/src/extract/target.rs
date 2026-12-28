@@ -5,6 +5,7 @@ use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::SystemTime;
 
 use tempfile::NamedTempFile;
 
@@ -12,13 +13,14 @@ use super::plan::SelectedFile;
 use crate::archive::Entry;
 use crate::error::{Action, IoContext};
 use crate::storage::PositionalFile;
-use crate::{Error, ExistingFiles};
+use crate::{Error, ExistingFiles, Timestamps};
 
 pub(super) enum Target {
     Discard,
     Folder {
         root: PathBuf,
         existing: ExistingFiles,
+        timestamps: Timestamps,
     },
 }
 
@@ -29,6 +31,7 @@ enum Unfinished {
 
 pub(super) struct UnfinishedFile {
     state: Option<Unfinished>,
+    modified: Option<SystemTime>,
 }
 
 impl Drop for UnfinishedFile {
@@ -44,6 +47,7 @@ impl UnfinishedFile {
     fn create(
         path: PathBuf,
         existing: ExistingFiles,
+        timestamps: Timestamps,
         entry: &Entry,
     ) -> Result<Option<Self>, Error> {
         let state = match create_with_folder(&path, &new_file_options(entry)) {
@@ -58,7 +62,13 @@ impl UnfinishedFile {
             },
             Err(error) => return Err(error).during(Action::Create, &path),
         };
-        Ok(Some(Self { state: Some(state) }))
+        Ok(Some(Self {
+            state: Some(state),
+            modified: match timestamps {
+                Timestamps::Restore => entry.modified(),
+                Timestamps::Ignore => None,
+            },
+        }))
     }
 
     fn file(&self) -> &File {
@@ -82,8 +92,8 @@ impl UnfinishedFile {
             .during(Action::Write, self.path())
     }
 
-    fn set_modified(&self, entry: &Entry) -> Result<(), Error> {
-        match entry.modified() {
+    fn restore_modified(&self) -> Result<(), Error> {
+        match self.modified {
             Some(modified) => self
                 .file()
                 .set_modified(modified)
@@ -159,6 +169,7 @@ impl Target {
             Self::Folder {
                 root,
                 existing: ExistingFiles::Skip,
+                ..
             } => file.path.inside(root).symlink_metadata().is_ok(),
             _ => false,
         }
@@ -169,13 +180,20 @@ impl Target {
         file: &SelectedFile<'_>,
         content: &[u8],
     ) -> Result<Outcome, Error> {
-        if let Self::Folder { root, existing } = self {
+        if let Self::Folder {
+            root,
+            existing,
+            timestamps,
+        } = self
+        {
             let path = file.path.inside(root);
-            let Some(unfinished) = UnfinishedFile::create(path, *existing, file.entry)? else {
+            let Some(unfinished) =
+                UnfinishedFile::create(path, *existing, *timestamps, file.entry)?
+            else {
                 return Ok(Outcome::SkippedExisting);
             };
             unfinished.write_at(content, 0)?;
-            unfinished.set_modified(file.entry)?;
+            unfinished.restore_modified()?;
             unfinished.keep()?;
         }
         Ok(Outcome::Extracted)
@@ -240,8 +258,17 @@ impl LargeOutput {
         if let LargeDestination::NotOpened = state.destination {
             state.destination = match target {
                 Target::Discard => LargeDestination::Discarded,
-                Target::Folder { root, existing } => {
-                    match UnfinishedFile::create(file.path.inside(root), *existing, file.entry)? {
+                Target::Folder {
+                    root,
+                    existing,
+                    timestamps,
+                } => {
+                    match UnfinishedFile::create(
+                        file.path.inside(root),
+                        *existing,
+                        *timestamps,
+                        file.entry,
+                    )? {
                         None => LargeDestination::Skipped,
                         Some(unfinished) => {
                             unfinished
@@ -293,7 +320,7 @@ impl LargeOutput {
                 let Some(unfinished) = Arc::into_inner(shared) else {
                     unreachable!("every part returns its writer before the last one finishes");
                 };
-                unfinished.set_modified(file.entry)?;
+                unfinished.restore_modified()?;
                 unfinished.keep()?;
             }
             LargeDestination::Skipped => return Ok(Some(Outcome::SkippedExisting)),

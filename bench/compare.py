@@ -28,6 +28,8 @@ if __name__ == "__main__":
                 mt = threads == "all"
                 rows = sorted((r for (o, s, m, _), r in best.items() if (o, s) == (op, st) and m == mt and r["lib"] != "fastzip"), key=lambda r: -r["mbps"])
                 cases = [("fastzip", "fastzip" if mt else "fastzip[1 thread]")] + [(r["lib"], r["variant"]) for r in rows[: a.rivals]]
+                if op == "extract":  # The rivals don't restore timestamps, so also measure fastzip without.
+                    cases.insert(1, ("fastzip", "fastzip[no timestamps]" if mt else "fastzip[1 thread, no timestamps]"))
                 times, size = {v: [] for _, v in cases}, {}
                 for i in range(a.rounds):
                     for lib, v in random.sample(cases, len(cases)):
@@ -43,5 +45,6 @@ if __name__ == "__main__":
                 out.write(json.dumps({"op": op, "set": st, "mt": mt, "mbps": line}) + "\n")
                 out.flush()
                 ours = line.pop(cases[0][1])
+                equal_work = line.pop(cases[1][1], None) if op == "extract" else None
                 rival = max((x["median"] for x in line.values()), default=0)
-                print(f"{op:8}{st:15}{threads:4}{ours['median']:9.1f} ({ours['best']:.1f})  {ours['median'] / rival if rival else 0:5.2f}x  " + "  ".join(f"{v} {x['median']:.1f} ({x['best']:.1f})" for v, x in line.items()), flush=True)
+                print(f"{op:8}{st:15}{threads:4}{ours['median']:9.1f} ({ours['best']:.1f})  {ours['median'] / rival if rival else 0:5.2f}x  " + "  ".join(f"{v} {x['median']:.1f} ({x['best']:.1f})" for v, x in line.items()) + (f"  | without timestamps {equal_work['median']:.1f} ({equal_work['best']:.1f})  {equal_work['median'] / rival:.2f}x" if equal_work and rival else ""), flush=True)

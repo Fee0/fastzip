@@ -1,4 +1,4 @@
-use fastzip_core::{Archive, ArchiveReader, Compressor, Entry, Extractor, Input, Threads};
+use fastzip_core::{Archive, ArchiveReader, Compressor, Entry, Extractor, Input, Threads, Timestamps};
 use harness::*;
 use rayon::prelude::*;
 use std::{num::NonZeroUsize, path::Path};
@@ -57,6 +57,11 @@ fn extract(z: &Path, d: &Path, t: Threads) -> Res {
     Extractor::new().threads(t).extract(&Archive::open(z)?, d)?;
     Ok(())
 }
+/// No other library here restores timestamps, so this does the same work as they do.
+fn extract_untimed(z: &Path, d: &Path, t: Threads) -> Res {
+    Extractor::new().threads(t).timestamps(Timestamps::Ignore).extract(&Archive::open(z)?, d)?;
+    Ok(())
+}
 fn create(d: &Path, o: &Path, t: Threads) -> Res {
     Compressor::new().threads(t).compress([d], o)?;
     Ok(())
@@ -67,6 +72,8 @@ fn main() {
         ("fastzip[1 thread]", false, Op::Write(|f| write(f, ONE))),
         ("fastzip[1 thread]", false, Op::Extract(|z, d| extract(z, d, ONE))),
         ("fastzip[1 thread]", false, Op::Create(|d, _, o| create(d, o, ONE))),
+        ("fastzip[1 thread, no timestamps]", false, Op::Extract(|z, d| extract_untimed(z, d, ONE))),
+        ("fastzip[no timestamps]", true, Op::Extract(|z, d| extract_untimed(z, d, Threads::Auto))),
         ("fastzip", true, Op::Read(read_par)),
         ("fastzip", true, Op::Write(|f| write(f, Threads::Auto))),
         ("fastzip", true, Op::Extract(|z, d| extract(z, d, Threads::Auto))),

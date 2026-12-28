@@ -82,25 +82,25 @@ MB/s of uncompressed data, median of the timed runs. Higher is faster.
 
 | Library | Geomean | silesia | source | enwik8 | logs | tiny | incompressible | media |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| fastzip[1 thread] | **261** | 941 | 30 | 937 | 1711 | 1.1 | 1848 | 913 |
+| fastzip[1 thread] | **263** | 941 | 34 | 937 | 1711 | 1.0 | 1848 | 913 |
 | exarch-core | **144** | 430 | 20 | 328 | 844 | 0.7 | 1279 | 647 |
 | zip[zlib-ng] | **128** | 419 | 19 | 319 | 860 | 0.4 | 1275 | 495 |
 | zip | **124** | 358 | 21 | 286 | 694 | 0.4 | 1376 | 521 |
 | arcforge-zip | **119** | 341 | 18 | 271 | 688 | 0.4 | 1338 | 521 |
 | zip[miniz_oxide] | **109** | 295 | 18 | 207 | 529 | 0.4 | 1387 | 509 |
-| zip-codec | **97** | 233 | 29 | 200 | 472 | 1.2 | 350 | 297 |
 | ripunzip[single] | **94** | 268 | 14 | 229 | 370 | 0.8 | 604 | 399 |
 | s-zip | **92** | 183 | 26 | 157 | 295 | 0.7 | 998 | 393 |
 | eazip | **88** | 226 | 16 | 164 | 384 | 0.7 | 594 | 416 |
 | safe_unzip | **85** | 248 | 13 | 184 | 391 | 0.5 | 620 | 462 |
 | zipcore | **78** | 250 | 12 | 178 | 417 | 0.3 | 480 | 472 |
 | unzip | **61** | 163 | 17 | 127 | 222 | 0.7 | 222 | 251 |
+| fastzip[1 thread, no timestamps] | - | fails | 52 | fails | fails | 0.9 | fails | fails |
 
 ## Unzip to disk, multi-threaded
 
 | Library | Geomean | silesia | source | enwik8 | logs | tiny | incompressible | media |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| fastzip | **632** | 2964 | 88 | 1183 | 4486 | 2.8 | 5081 | 2054 |
+| fastzip | **583** | 2964 | 53 | 1183 | 4486 | 2.6 | 5081 | 2054 |
 | ripzip | **358** | 1473 | 113 | 406 | 2660 | 1.8 | 2420 | 992 |
 | zip[zlib-ng]+rayon | **298** | 1322 | 43 | 335 | 2597 | 1.2 | 4320 | 787 |
 | zip+rayon | **285** | 1155 | 60 | 285 | 1838 | 1.3 | 4376 | 734 |
@@ -109,6 +109,8 @@ MB/s of uncompressed data, median of the timed runs. Higher is faster.
 | piz+rayon | **223** | 784 | 67 | 183 | 1180 | 2.7 | 1330 | 684 |
 | eazip+parallel | **166** | 661 | 57 | 172 | 1159 | 2.4 | 473 | 393 |
 | ripunzip | **123** | 670 | 23 | 215 | 1057 | 1.6 | 276 | 277 |
+| zip-codec | **97** | 233 | 29 | 200 | 472 | 1.2 | 350 | 297 |
+| fastzip[no timestamps] | - | fails | 165 | fails | fails | 3.1 | fails | fails |
 
 ## Zip from disk, deflate level 6, single-threaded
 
@@ -148,15 +150,15 @@ MB/s of uncompressed data, median of the timed runs. Higher is faster.
 
 ## Noise
 
-Median interquartile range / median over 667 cases: 5%. Widest:
+Median interquartile range / median over 671 cases: 5%. Widest:
 
 - 283% extract zip+rayon incompressible
 - 170% extract zip[miniz_oxide]+rayon incompressible
 - 141% extract ripzip source
 - 134% extract ripunzip source
+- 132% extract fastzip source
+- 125% extract fastzip[1 thread, no timestamps] tiny
 - 116% extract eazip+parallel source
 - 112% extract ripzip incompressible
 - 92% extract zip[zlib-ng]+rayon source
 - 88% extract s-zip silesia
-- 77% extract ripzip tiny
-- 77% extract eazip source

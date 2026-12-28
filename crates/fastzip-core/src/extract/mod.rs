@@ -17,7 +17,7 @@ use crate::engine::{Job, QueueLimits, WorkQueue, run_workers};
 use crate::error::{Action, IoContext};
 use crate::filter::NameFilter;
 use crate::progress::{EventHandler, Progress};
-use crate::{CancelToken, Error, Event, ExistingFiles, Threads, Warning};
+use crate::{CancelToken, Error, Event, ExistingFiles, Threads, Timestamps, Warning};
 use plan::{Plan, SelectedFile, Selection};
 use target::{LargeOutput, Target};
 use worker::{Shared, Tally, Worker};
@@ -44,6 +44,7 @@ pub fn extract(
 pub struct Extractor<'h> {
     threads: Threads,
     existing_files: ExistingFiles,
+    timestamps: Timestamps,
     filter: NameFilter,
     max_total_bytes: Option<u64>,
     max_entries: Option<u64>,
@@ -62,6 +63,7 @@ impl<'h> Extractor<'h> {
         Self {
             threads: Threads::default(),
             existing_files: ExistingFiles::default(),
+            timestamps: Timestamps::default(),
             filter: NameFilter::default(),
             max_total_bytes: None,
             max_entries: None,
@@ -77,6 +79,11 @@ impl<'h> Extractor<'h> {
 
     pub fn existing_files(mut self, existing_files: ExistingFiles) -> Self {
         self.existing_files = existing_files;
+        self
+    }
+
+    pub fn timestamps(mut self, timestamps: Timestamps) -> Self {
+        self.timestamps = timestamps;
         self
     }
 
@@ -124,6 +131,7 @@ impl<'h> Extractor<'h> {
         let target = Target::Folder {
             root: root.to_path_buf(),
             existing: self.existing_files,
+            timestamps: self.timestamps,
         };
         let mut summary = self.run(archive, &selection, &target)?;
         create_folders(root, &selection.without_files(&folders))?;
@@ -131,7 +139,7 @@ impl<'h> Extractor<'h> {
         for link in &selection.symlinks {
             self.create_symlink(archive, link, root, &mut summary)?;
         }
-        restore_folder_attributes(&selection.directories, root);
+        restore_folder_attributes(&selection.directories, root, self.timestamps);
         summary.directories = folders.len() as u64;
         summary.elapsed = started.elapsed();
         Ok(summary)
@@ -302,10 +310,15 @@ fn make_symlink(target: &str, path: &Path) -> io::Result<()> {
     }
 }
 
-fn restore_folder_attributes(directories: &[SelectedFile<'_>], root: &Path) {
+fn restore_folder_attributes(
+    directories: &[SelectedFile<'_>],
+    root: &Path,
+    timestamps: Timestamps,
+) {
     for directory in directories.iter().rev() {
         let path = directory.path.inside(root);
-        if let Some(modified) = directory.entry.modified()
+        if timestamps == Timestamps::Restore
+            && let Some(modified) = directory.entry.modified()
             && let Ok(folder) = open_folder(&path)
         {
             let _ = folder.set_modified(modified);
