@@ -63,11 +63,11 @@ impl EntryName {
     }
 }
 
-pub(super) fn decode(bytes: &[u8], is_marked_utf8: bool) -> String {
+pub(super) fn decode_onto(names: &mut String, bytes: &[u8], is_marked_utf8: bool) {
     match std::str::from_utf8(bytes) {
-        Ok(name) if is_marked_utf8 || name.is_ascii() => name.to_owned(),
-        _ if is_marked_utf8 => String::from_utf8_lossy(bytes).into_owned(),
-        _ => bytes.iter().map(|&byte| decode_cp437(byte)).collect(),
+        Ok(name) if is_marked_utf8 || name.is_ascii() => names.push_str(name),
+        _ if is_marked_utf8 => names.push_str(&String::from_utf8_lossy(bytes)),
+        _ => names.extend(bytes.iter().map(|&byte| decode_cp437(byte))),
     }
 }
 
@@ -100,7 +100,9 @@ mod tests {
 
     #[test]
     fn old_dos_names_are_read_as_cp437() {
-        assert_eq!(decode(b"\x81ber.txt", false), "über.txt");
-        assert_eq!(decode("über.txt".as_bytes(), true), "über.txt");
+        let mut names = String::new();
+        decode_onto(&mut names, b"\x81ber.txt", false);
+        decode_onto(&mut names, "über.txt".as_bytes(), true);
+        assert_eq!(names, "über.txtüber.txt");
     }
 }

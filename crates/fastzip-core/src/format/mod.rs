@@ -12,7 +12,8 @@ mod zip64;
 
 pub(crate) use checked::{CheckedEntry, check_entries};
 pub(crate) use directory::{
-    DirectoryLocation, LONGEST_ARCHIVE_END, locate_directory, parse_directory, put_archive_end,
+    ClaimedDirectory, DirectoryLocation, LONGEST_ARCHIVE_END, locate_directory, parse_directory,
+    put_archive_end,
 };
 pub(crate) use entry::{
     ClaimedEntry, EncodedContent, EntryDescription, LOCAL_HEADER_FIXED_LEN, SizesPlacement,

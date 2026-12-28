@@ -148,16 +148,24 @@ fn read_zip64_end(tail: &[u8], end: usize) -> Result<Option<(EndFields, usize)>,
     Ok(Some((fields, record)))
 }
 
+pub(crate) struct ClaimedDirectory {
+    pub(super) names: String,
+    pub(super) entries: Vec<ClaimedEntry>,
+}
+
 pub(crate) fn parse_directory(
     bytes: &[u8],
     entry_count: u64,
-) -> Result<Vec<ClaimedEntry>, FormatError> {
+) -> Result<ClaimedDirectory, FormatError> {
     let mut cursor = Cursor::new(bytes);
-    let entries = (0..entry_count)
-        .map(|_| ClaimedEntry::parse(&mut cursor))
-        .collect::<Result<Vec<_>, _>>()?;
+    let mut names = String::with_capacity(bytes.len());
+    let possible_entry_count = entry_count.min(bytes.len() as u64 / SMALLEST_CENTRAL_HEADER_LEN);
+    let mut entries = Vec::with_capacity(possible_entry_count as usize);
+    for _ in 0..entry_count {
+        entries.push(ClaimedEntry::parse(&mut cursor, &mut names)?);
+    }
     if cursor.is_empty() {
-        Ok(entries)
+        Ok(ClaimedDirectory { names, entries })
     } else {
         Err(FormatError::DamagedDirectory)
     }

@@ -7,6 +7,7 @@ use crate::filter::NameFilter;
 use crate::format::{ArchiveOffset, BlockSize, UncompressedLen};
 use crate::{EntryKind, Error, Method};
 
+const FILES_WRITTEN_SIDE_BY_SIDE: usize = 16;
 const BATCH_LEN_BYTES: u64 = 512 << 10;
 const BATCH_MAX_ENTRIES: usize = 64;
 const LONGEST_LINK_TARGET: u64 = 64 << 10;
@@ -117,6 +118,27 @@ pub(super) struct LargeFile {
 pub(super) struct Plan {
     pub(super) units: Vec<WorkUnit>,
     pub(super) large_files: Vec<LargeFile>,
+    side_by_side: SideBySide,
+}
+
+#[derive(Default)]
+struct SideBySide {
+    files: Vec<Vec<WorkUnit>>,
+}
+
+impl SideBySide {
+    fn alternate_between_files(&mut self) -> Vec<WorkUnit> {
+        let longest = self.files.iter().map(Vec::len).max().unwrap_or(0);
+        let mut files: Vec<_> = self.files.drain(..).map(Vec::into_iter).collect();
+        (0..longest)
+            .flat_map(|_| {
+                files
+                    .iter_mut()
+                    .filter_map(Iterator::next)
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    }
 }
 
 impl Plan {
@@ -150,6 +172,7 @@ impl Plan {
             }
         }
         plan.add_batch(batch_start..files.len());
+        plan.flush_side_by_side();
         plan
     }
 
@@ -159,21 +182,34 @@ impl Plan {
         }
     }
 
+    fn add_side_by_side(&mut self, blocks: Vec<WorkUnit>) {
+        self.side_by_side.files.push(blocks);
+        if self.side_by_side.files.len() == FILES_WRITTEN_SIDE_BY_SIDE {
+            self.flush_side_by_side();
+        }
+    }
+
+    fn flush_side_by_side(&mut self) {
+        self.units
+            .extend(self.side_by_side.alternate_between_files());
+    }
+
     fn add_large_file(&mut self, archive: &Archive<'_>, file: usize, entry: &Entry) {
         let large_file = self.large_files.len();
         let mut block_starts = Vec::new();
         if let Some(blocks) = archive.index().blocks_of(entry.checked()) {
             let mut start = 0;
+            let mut units = Vec::with_capacity(blocks.len());
             for (block, record) in blocks.iter().enumerate() {
                 block_starts.push(start);
                 start += u64::from(record.compressed);
-                self.units
-                    .push(WorkUnit::IndexedBlock { large_file, block });
+                units.push(WorkUnit::IndexedBlock { large_file, block });
             }
+            self.add_side_by_side(units);
         } else if entry.method() == Method::Stored {
-            let block_count = BlockSize::STANDARD.count_in(UncompressedLen(entry.size()));
-            self.units
-                .extend((0..block_count).map(|block| WorkUnit::StoredBlock { large_file, block }));
+            let block_count = BlockSize::STORED_COPY.count_in(UncompressedLen(entry.size()));
+            let units = (0..block_count).map(|block| WorkUnit::StoredBlock { large_file, block });
+            self.add_side_by_side(units.collect());
         } else {
             self.units.push(WorkUnit::WholeStream { large_file });
         }

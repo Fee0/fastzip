@@ -40,6 +40,29 @@ pub(crate) trait PositionalFile {
     }
 }
 
+#[cfg(unix)]
+pub(crate) fn independent_handle(file: &File) -> io::Result<File> {
+    file.try_clone()
+}
+
+#[cfg(windows)]
+pub(crate) fn independent_handle(file: &File) -> io::Result<File> {
+    use std::os::windows::io::{AsRawHandle, FromRawHandle};
+    use windows_sys::Win32::Foundation::{GENERIC_READ, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, ReOpenFile,
+    };
+
+    let sharing = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    // SAFETY: `file` keeps its handle open during the call, and no pointers are passed.
+    let handle = unsafe { ReOpenFile(file.as_raw_handle(), GENERIC_READ, sharing, 0) };
+    if handle == INVALID_HANDLE_VALUE {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the call above succeeded, so this is a new open file handle that nothing else owns.
+    Ok(unsafe { File::from_raw_handle(handle) })
+}
+
 #[cfg(windows)]
 impl PositionalFile for File {
     fn read_some_at(&self, buffer: &mut [u8], offset: u64) -> io::Result<usize> {

@@ -416,3 +416,15 @@ fn other_files_are_not_mistaken_for_archives() {
         ));
     }
 }
+
+#[test]
+fn a_shared_top_folder_is_recognised() {
+    let named = |names: &[&str]| {
+        let files = names.iter().map(|name| ((*name).to_owned(), Vec::new()));
+        Archive::from_bytes(packed_by_us(&files.collect(), Level::default())).unwrap()
+    };
+    let shared = named(&["photos/a", "photos/b/c"]);
+    assert_eq!(shared.only_top_folder(), Some("photos"));
+    assert_eq!(named(&["photos/a", "b"]).only_top_folder(), None);
+    assert_eq!(named(&["photos/a", "photos2/b"]).only_top_folder(), None);
+}

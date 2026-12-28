@@ -15,6 +15,9 @@ sirocco = "=0.4.3"
 tempfile = "3"
 thiserror = "2"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem"] }
+
 [dev-dependencies]
 miniz_oxide = "0.9"
 zip = { version = "9", default-features = false, features = ["deflate"] }

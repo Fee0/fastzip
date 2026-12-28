@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use super::bytes::{Cursor, PutLittleEndian};
 use super::name::{self, EntryName};
 use super::zip64::{ZIP64_EXTRA_ID, ZipField32, is_escaped_u32};
@@ -247,7 +249,7 @@ fn put_zip64_extra(values: &[u64], out: &mut Vec<u8>) {
 
 #[derive(Clone, Debug)]
 pub(crate) struct ClaimedEntry {
-    pub(crate) name: String,
+    pub(super) name: Range<usize>,
     pub(crate) kind: EntryKind,
     pub(crate) permissions: Option<u32>,
     pub(crate) modified: Timestamp,
@@ -258,7 +260,7 @@ pub(crate) struct ClaimedEntry {
 }
 
 impl ClaimedEntry {
-    pub(super) fn parse(cursor: &mut Cursor<'_>) -> Result<Self, FormatError> {
+    pub(super) fn parse(cursor: &mut Cursor<'_>, names: &mut String) -> Result<Self, FormatError> {
         if cursor.u32()? != CENTRAL_SIGNATURE {
             return Err(FormatError::DamagedDirectory);
         }
@@ -277,7 +279,9 @@ impl ClaimedEntry {
         let _internal_attributes = cursor.u16()?;
         let external_attributes = cursor.u32()?;
         let offset_field = cursor.u32()?;
-        let name = name::decode(cursor.take(name_len.into())?, flags & FLAG_UTF8 != 0);
+        let name_start = names.len();
+        name::decode_onto(names, cursor.take(name_len.into())?, flags & FLAG_UTF8 != 0);
+        let name = name_start..names.len();
         let extra = cursor.take(extra_len.into())?;
         cursor.skip(comment_len.into())?;
 
@@ -289,7 +293,7 @@ impl ClaimedEntry {
         let unix_seconds = sizes.read_extra_fields(extra)?;
         let unix_mode = (made_by >> 8 == CREATED_ON_UNIX).then_some(external_attributes >> 16);
         Ok(Self {
-            kind: kind_of(&name, unix_mode, external_attributes),
+            kind: kind_of(&names[name.clone()], unix_mode, external_attributes),
             name,
             permissions: unix_mode
                 .map(|mode| mode & UNIX_PERMISSIONS_MASK)

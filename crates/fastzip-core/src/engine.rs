@@ -172,13 +172,11 @@ impl<F> State<F> {
 }
 
 pub(crate) fn run_workers(count: usize, work: impl Fn() + Sync) {
-    if count <= 1 {
-        return work();
-    }
     std::thread::scope(|scope| {
-        for _ in 0..count {
+        for _ in 1..count {
             scope.spawn(&work);
         }
+        work();
     });
 }
 

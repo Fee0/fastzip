@@ -1,8 +1,9 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs::File;
+use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::SystemTime;
 
 use crate::codec::{BlockDecompressor, BlockPosition, DefaultDecompressor};
@@ -12,9 +13,10 @@ use crate::format::{
     LONGEST_ARCHIVE_END, VerifiedIndex, check_entries, content_start_in_local_entry,
     index_len_from_footer, locate_directory, parse_directory,
 };
-use crate::storage::PositionalFile;
+use crate::storage::{PositionalFile, independent_handle};
 use crate::{EntryKind, Error, ExtractSummary, Extractor, FormatError, Method};
 
+const LARGEST_IDLE_BUFFER_BYTES: usize = 1 << 20;
 const EXPECTED_LOCAL_EXTRA_LEN: u64 = 64;
 
 pub(crate) enum Source<'a> {
@@ -45,17 +47,32 @@ impl Source<'_> {
                 let end = start.checked_add(len).ok_or(FormatError::Truncated)?;
                 Ok(bytes.get(start..end).ok_or(FormatError::Truncated)?)
             }
-            Self::File { file, path } => {
-                if buffer.len() < len {
-                    buffer.resize(len, 0);
-                }
-                let buffer = &mut buffer[..len];
-                file.read_exactly_at(buffer, start)
-                    .during(Action::Read, path)?;
-                Ok(buffer)
-            }
+            Self::File { file, path } => read_file(file, path, start, len, buffer),
         }
     }
+
+    fn independent_handle(&self) -> Option<File> {
+        match self {
+            Self::Memory(_) => None,
+            Self::File { file, .. } => independent_handle(file).ok(),
+        }
+    }
+}
+
+fn read_file<'b>(
+    file: &File,
+    path: &Path,
+    start: u64,
+    len: usize,
+    buffer: &'b mut Vec<u8>,
+) -> Result<&'b [u8], Error> {
+    if buffer.len() < len {
+        *buffer = vec![0; len];
+    }
+    let buffer = &mut buffer[..len];
+    file.read_exactly_at(buffer, start)
+        .during(Action::Read, path)?;
+    Ok(buffer)
 }
 
 #[derive(Clone, Debug)]
@@ -63,7 +80,7 @@ pub struct Entry(CheckedEntry);
 
 impl Entry {
     pub fn name(&self) -> &str {
-        &self.0.claimed().name
+        self.0.name()
     }
 
     pub fn kind(&self) -> EntryKind {
@@ -137,10 +154,12 @@ impl Entry {
 
 pub struct Archive<'a> {
     source: Source<'a>,
+    file_len: u64,
     directory: DirectoryLocation,
     entries: Vec<Entry>,
     index: VerifiedIndex,
-    positions_by_name: OnceLock<HashMap<String, usize>>,
+    positions_by_name: OnceLock<HashMap<Box<str>, usize>>,
+    idle_readers: Mutex<Vec<IdleReader>>,
 }
 
 impl Archive<'static> {
@@ -171,10 +190,12 @@ impl<'a> Archive<'a> {
         let index = read_index(&source, &directory, &entries)?.unwrap_or_else(VerifiedIndex::none);
         Ok(Self {
             source,
+            file_len: len,
             directory,
             entries: entries.into_iter().map(Entry).collect(),
             index,
             positions_by_name: OnceLock::new(),
+            idle_readers: Mutex::new(Vec::new()),
         })
     }
 
@@ -182,12 +203,25 @@ impl<'a> Archive<'a> {
         &self.entries
     }
 
+    pub fn file_len(&self) -> u64 {
+        self.file_len
+    }
+
+    pub fn only_top_folder(&self) -> Option<&str> {
+        let mut top_folders = self
+            .entries
+            .iter()
+            .map(|entry| entry.name().split_once('/').map(|(top, _)| top));
+        let first = top_folders.next()??;
+        top_folders.all(|top| top == Some(first)).then_some(first)
+    }
+
     pub fn entry(&self, name: &str) -> Option<&Entry> {
         let positions = self.positions_by_name.get_or_init(|| {
             self.entries
                 .iter()
                 .enumerate()
-                .map(|(position, entry)| (entry.name().to_owned(), position))
+                .map(|(position, entry)| (entry.name().into(), position))
                 .collect()
         });
         positions.get(name).map(|&position| &self.entries[position])
@@ -201,12 +235,24 @@ impl<'a> Archive<'a> {
     }
 
     pub fn reader(&self) -> ArchiveReader<'_> {
+        let idle = self.idle_readers().pop();
+        let IdleReader { handle, scratch } = idle.unwrap_or_else(|| IdleReader {
+            handle: self.source.independent_handle(),
+            scratch: Box::new(Scratch::new()),
+        });
         ArchiveReader {
-            archive: self,
-            decompressor: DefaultDecompressor::new(),
-            compressed: Vec::new(),
-            content: Vec::new(),
+            view: ArchiveView {
+                archive: self,
+                handle,
+            },
+            scratch: ManuallyDrop::new(scratch),
         }
+    }
+
+    fn idle_readers(&self) -> MutexGuard<'_, Vec<IdleReader>> {
+        self.idle_readers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub fn verify(&self) -> Result<ExtractSummary, Error> {
@@ -217,14 +263,33 @@ impl<'a> Archive<'a> {
         &self.index
     }
 
+    pub(crate) fn view(&self) -> ArchiveView<'_> {
+        ArchiveView {
+            archive: self,
+            handle: self.source.independent_handle(),
+        }
+    }
+}
+
+pub(crate) struct ArchiveView<'r> {
+    archive: &'r Archive<'r>,
+    handle: Option<File>,
+}
+
+impl ArchiveView<'_> {
     pub(crate) fn read_at<'b>(
         &'b self,
         start: ArchiveOffset,
         len: usize,
         buffer: &'b mut Vec<u8>,
     ) -> Result<&'b [u8], Error> {
-        self.source
-            .read(start.0 + self.directory.bytes_before_archive, len, buffer)
+        let start = start.0 + self.archive.directory.bytes_before_archive;
+        match (&self.archive.source, &self.handle) {
+            (Source::File { path, .. }, Some(handle)) => {
+                read_file(handle, path, start, len, buffer)
+            }
+            (source, _) => source.read(start, len, buffer),
+        }
     }
 
     pub(crate) fn content_start(
@@ -284,19 +349,63 @@ fn read_index(
     Ok(VerifiedIndex::verify(index, entries).ok())
 }
 
-pub struct ArchiveReader<'r> {
-    archive: &'r Archive<'r>,
+struct Scratch {
     decompressor: DefaultDecompressor,
     compressed: Vec<u8>,
     content: Vec<u8>,
 }
 
+impl Scratch {
+    fn new() -> Self {
+        Self {
+            decompressor: DefaultDecompressor::new(),
+            compressed: Vec::new(),
+            content: Vec::new(),
+        }
+    }
+
+    fn release_large_buffers(&mut self) {
+        for buffer in [&mut self.compressed, &mut self.content] {
+            if buffer.capacity() > LARGEST_IDLE_BUFFER_BYTES {
+                *buffer = Vec::new();
+            }
+        }
+    }
+}
+
+struct IdleReader {
+    handle: Option<File>,
+    scratch: Box<Scratch>,
+}
+
+pub struct ArchiveReader<'r> {
+    view: ArchiveView<'r>,
+    scratch: ManuallyDrop<Box<Scratch>>,
+}
+
 impl ArchiveReader<'_> {
     pub fn read(&mut self, entry: &Entry) -> Result<&[u8], Error> {
         entry.refuse_unsupported()?;
-        let compressed = self.archive.read_content(entry, &mut self.compressed)?;
-        let content = decode(entry, compressed, &mut self.decompressor, &mut self.content)?;
-        Ok(content)
+        let scratch = &mut **self.scratch;
+        let compressed = self.view.read_content(entry, &mut scratch.compressed)?;
+        decode(
+            entry,
+            compressed,
+            &mut scratch.decompressor,
+            &mut scratch.content,
+        )
+    }
+}
+
+impl Drop for ArchiveReader<'_> {
+    fn drop(&mut self) {
+        // SAFETY: this is the only take, and nothing uses the field after `drop`.
+        let mut scratch = unsafe { ManuallyDrop::take(&mut self.scratch) };
+        scratch.release_large_buffers();
+        self.view.archive.idle_readers().push(IdleReader {
+            handle: self.view.handle.take(),
+            scratch,
+        });
     }
 }
 

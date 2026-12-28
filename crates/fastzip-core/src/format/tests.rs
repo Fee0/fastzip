@@ -3,6 +3,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::*;
 
 const PIECE: u64 = 1 << 20;
+const FILE_NAME: &str = "file.bin";
 
 fn description(name: &str, size: u64) -> EntryDescription {
     EntryDescription {
@@ -22,7 +23,7 @@ fn content(compressed: u64) -> EncodedContent {
     }
 }
 
-fn written_and_parsed(entry: &EntryDescription, compressed: u64, offset: u64) -> ClaimedEntry {
+fn written_and_parsed(entry: &EntryDescription, compressed: u64, offset: u64) -> ClaimedDirectory {
     let mut bytes = Vec::new();
     entry.put_central_header(
         &content(compressed),
@@ -30,7 +31,7 @@ fn written_and_parsed(entry: &EntryDescription, compressed: u64, offset: u64) ->
         ArchiveOffset(offset),
         &mut bytes,
     );
-    parse_directory(&bytes, 1).unwrap().remove(0)
+    parse_directory(&bytes, 1).unwrap()
 }
 
 #[test]
@@ -43,8 +44,9 @@ fn central_headers_survive_a_round_trip() {
         (u64::from(u32::MAX), 5, u64::from(u32::MAX) - 1),
     ] {
         let entry = description("dir/ünïcode.txt", size);
-        let parsed = written_and_parsed(&entry, compressed, offset);
-        assert_eq!(parsed.name, "dir/ünïcode.txt");
+        let directory = written_and_parsed(&entry, compressed, offset);
+        assert_eq!(directory.names, "dir/ünïcode.txt");
+        let parsed = &directory.entries[0];
         assert_eq!(parsed.size.0, size);
         assert_eq!(parsed.content.compressed.0, compressed);
         assert_eq!(parsed.header_offset.0, offset);
@@ -66,14 +68,21 @@ fn local_header_has_the_announced_length_so_its_space_can_be_reserved() {
 }
 
 fn claimed(offset: u64, compressed: u64, size: u64) -> ClaimedEntry {
-    written_and_parsed(&description("file.bin", size), compressed, offset)
+    written_and_parsed(&description(FILE_NAME, size), compressed, offset)
+        .entries
+        .remove(0)
+}
+
+fn check(entries: Vec<ClaimedEntry>, end: ArchiveOffset) -> Result<Vec<CheckedEntry>, FormatError> {
+    let names = FILE_NAME.to_owned();
+    check_entries(ClaimedDirectory { names, entries }, end)
 }
 
 #[test]
 fn overlapping_entries_are_refused() {
     let end = ArchiveOffset(1000);
-    assert!(check_entries(vec![claimed(0, 100, 100), claimed(200, 100, 100)], end).is_ok());
-    assert!(check_entries(vec![claimed(200, 100, 100), claimed(0, 100, 100)], end).is_ok());
+    assert!(check(vec![claimed(0, 100, 100), claimed(200, 100, 100)], end).is_ok());
+    assert!(check(vec![claimed(200, 100, 100), claimed(0, 100, 100)], end).is_ok());
     for overlapping in [
         vec![claimed(0, 180, 200), claimed(200, 100, 100)],
         vec![claimed(0, 100, 100), claimed(0, 100, 100)],
@@ -81,7 +90,7 @@ fn overlapping_entries_are_refused() {
         vec![claimed(2000, 1, 1)],
     ] {
         assert!(matches!(
-            check_entries(overlapping, end),
+            check(overlapping, end),
             Err(FormatError::OverlappingEntries(_))
         ));
     }
@@ -90,7 +99,7 @@ fn overlapping_entries_are_refused() {
 #[test]
 fn sizes_deflate_cannot_reach_are_refused_before_memory_is_reserved() {
     assert!(matches!(
-        check_entries(vec![claimed(0, 100, 1 << 40)], ArchiveOffset(1000)),
+        check(vec![claimed(0, 100, 1 << 40)], ArchiveOffset(1000)),
         Err(FormatError::ImpossibleSize(_))
     ));
 }
@@ -113,10 +122,7 @@ fn indexed_entry() -> (IndexedFile, Vec<CheckedEntry>) {
         blocks,
     };
     let entry = claimed(0, 2000, PIECE + 5);
-    (
-        file,
-        check_entries(vec![entry], ArchiveOffset(4000)).unwrap(),
-    )
+    (file, check(vec![entry], ArchiveOffset(4000)).unwrap())
 }
 
 fn index_of(file: &IndexedFile) -> Vec<u8> {

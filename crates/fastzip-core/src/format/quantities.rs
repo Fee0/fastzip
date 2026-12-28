@@ -17,6 +17,7 @@ pub(crate) struct UncompressedLen(pub(crate) u64);
 pub(crate) struct BlockSize(u32);
 
 impl BlockSize {
+    pub(crate) const STORED_COPY: Self = Self(256 << 10);
     pub(crate) const STANDARD: Self = Self(1 << 20);
     const SMALLEST_READABLE: u32 = 1 << 16;
     const LARGEST_READABLE: u32 = 1 << 24;
