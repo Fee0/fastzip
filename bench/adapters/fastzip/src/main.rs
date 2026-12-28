@@ -1,15 +1,36 @@
-use fastzip_core::{Archive, Compressor, Extractor, Input, Threads};
+use fastzip_core::{Archive, ArchiveReader, Compressor, Entry, Extractor, Input, Threads};
 use harness::*;
 use rayon::prelude::*;
 use std::{num::NonZeroUsize, path::Path};
 
 const ONE: Threads = Threads::Exactly(NonZeroUsize::MIN);
 
+/// Large entries are read piece by piece, small ones at once.
+fn one(r: &mut ArchiveReader, e: &Entry, s: &mut Sink) -> Res {
+    if e.size() > 1 << 20 {
+        r.read_to(e, &mut Pieces(s))?;
+        s.end();
+    } else {
+        s.entry(r.read(e)?);
+    }
+    Ok(())
+}
+struct Pieces<'a>(&'a mut Sink);
+impl std::io::Write for Pieces<'_> {
+    fn write(&mut self, d: &[u8]) -> std::io::Result<usize> {
+        self.0.chunk(d);
+        Ok(d.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 fn read(d: &'static [u8], s: &mut Sink) -> Res {
     let a = Archive::from_bytes(d)?;
     let mut r = a.reader();
     for e in a.entries() {
-        s.entry(r.read(e)?);
+        one(&mut r, e, s)?;
     }
     Ok(())
 }
@@ -20,7 +41,7 @@ fn read_par(d: &'static [u8], s: &mut Sink) -> Res {
     let parts: Vec<_> = a.entries().par_iter()
         .fold(|| None, |k, e| {
             let (mut r, mut k) = k.unwrap_or_else(|| (a.reader(), proto.fork()));
-            k.entry(r.read(e).unwrap());
+            one(&mut r, e, &mut k).unwrap();
             Some((r, k))
         })
         .filter_map(|k| k.map(|k| k.1))

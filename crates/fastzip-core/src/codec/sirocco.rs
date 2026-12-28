@@ -2,12 +2,11 @@ use sirocco::Format;
 use sirocco::deflate::{Encoder, Flush, Level, compress_bound};
 use sirocco::inflate::Decoder;
 
-use super::{BlockCompressor, BlockDecompressor, BlockPosition, CorruptData, Effort, StreamInput};
+use super::{BlockCompressor, BlockDecompressor, BlockPosition, CorruptData, Effort, StreamRest};
 
 const SYNC_FLUSH_LEN: usize = 16;
 const EMPTY_FINAL_BLOCK: [u8; 2] = [0x03, 0x00];
 const HISTORY_LEN: usize = 32 << 10;
-const STREAM_OUTPUT_LEN: usize = (1 << 20) + HISTORY_LEN;
 
 pub(crate) struct SiroccoCompressor {
     encoder: Encoder,
@@ -48,6 +47,8 @@ impl BlockCompressor for SiroccoCompressor {
 pub(crate) struct SiroccoDecompressor {
     decoder: Box<Decoder>,
     stream_output: Vec<u8>,
+    filled: usize,
+    emitted: usize,
 }
 
 impl BlockDecompressor for SiroccoDecompressor {
@@ -55,6 +56,8 @@ impl BlockDecompressor for SiroccoDecompressor {
         Self {
             decoder: Box::new(Decoder::new(Format::Deflate)),
             stream_output: Vec::new(),
+            filled: 0,
+            emitted: 0,
         }
     }
 
@@ -83,49 +86,50 @@ impl BlockDecompressor for SiroccoDecompressor {
         }
     }
 
-    fn decompress_stream<E: From<CorruptData>>(
+    fn start_stream(&mut self, longest_output: usize) {
+        self.decoder.reset();
+        self.stream_output.resize(HISTORY_LEN + longest_output, 0);
+        self.filled = 0;
+        self.emitted = 0;
+    }
+
+    fn continue_stream<E: From<CorruptData>>(
         &mut self,
-        mut next_input: impl FnMut(&mut Vec<u8>) -> Result<StreamInput, E>,
+        mut input: &[u8],
+        rest: StreamRest,
         mut emit: impl FnMut(&[u8]) -> Result<(), E>,
     ) -> Result<(), E> {
-        self.decoder.reset();
-        self.stream_output.resize(STREAM_OUTPUT_LEN, 0);
+        let is_end = rest == StreamRest::Nothing;
         let output = &mut self.stream_output[..];
-        let mut input = Vec::new();
-        let (mut filled, mut emitted) = (0, 0);
         loop {
-            input.clear();
-            let is_end = next_input(&mut input)? == StreamInput::End;
-            let mut unread = &input[..];
-            loop {
-                let progress = self
-                    .decoder
-                    .decompress(unread, output, is_end)
-                    .map_err(|_| CorruptData)?;
-                unread = &unread[progress.consumed..];
-                filled += progress.output.len();
-                let (is_done, is_full) = (progress.done, progress.full);
-                if is_done || is_full {
-                    emit(&output[emitted..filled])?;
-                    emitted = filled;
-                }
-                if is_done {
-                    return if is_end && unread.is_empty() {
-                        Ok(())
-                    } else {
-                        Err(CorruptData.into())
-                    };
-                }
-                if is_full {
-                    let dropped = self.decoder.make_room(output);
-                    filled -= dropped;
-                    emitted -= dropped;
-                } else if unread.is_empty() {
-                    break;
-                }
+            let progress = self
+                .decoder
+                .decompress(input, output, is_end)
+                .map_err(|_| CorruptData)?;
+            input = &input[progress.consumed..];
+            self.filled += progress.output.len();
+            let (is_done, is_full) = (progress.done, progress.full);
+            if is_done || is_full {
+                emit(&output[self.emitted..self.filled])?;
+                self.emitted = self.filled;
             }
-            if is_end {
-                return Err(CorruptData.into());
+            if is_done {
+                return if is_end && input.is_empty() {
+                    Ok(())
+                } else {
+                    Err(CorruptData.into())
+                };
+            }
+            if is_full {
+                let dropped = self.decoder.make_room(output);
+                self.filled -= dropped;
+                self.emitted -= dropped;
+            } else if input.is_empty() {
+                return if is_end {
+                    Err(CorruptData.into())
+                } else {
+                    Ok(())
+                };
             }
         }
     }

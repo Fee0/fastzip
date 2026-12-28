@@ -82,12 +82,17 @@ impl UnfinishedFile {
             .during(Action::Write, self.path())
     }
 
-    fn finish(mut self, entry: &Entry) -> Result<(), Error> {
-        if let Some(modified) = entry.modified() {
-            self.file()
+    fn set_modified(&self, entry: &Entry) -> Result<(), Error> {
+        match entry.modified() {
+            Some(modified) => self
+                .file()
                 .set_modified(modified)
-                .during(Action::Write, self.path())?;
+                .during(Action::Write, self.path()),
+            None => Ok(()),
         }
+    }
+
+    fn keep(mut self) -> Result<(), Error> {
         if let Some(Unfinished::Replacement { file, path }) = self.state.take() {
             file.persist(&path)
                 .map_err(|failed| failed.error)
@@ -153,7 +158,8 @@ impl Target {
                 return Ok(Outcome::SkippedExisting);
             };
             unfinished.write_at(content, 0)?;
-            unfinished.finish(file.entry)?;
+            unfinished.set_modified(file.entry)?;
+            unfinished.keep()?;
         }
         Ok(Outcome::Extracted)
     }
@@ -270,7 +276,8 @@ impl LargeOutput {
                 let Some(unfinished) = Arc::into_inner(shared) else {
                     unreachable!("every part returns its writer before the last one finishes");
                 };
-                unfinished.finish(file.entry)?;
+                unfinished.set_modified(file.entry)?;
+                unfinished.keep()?;
             }
             LargeDestination::Skipped => return Ok(Some(Outcome::SkippedExisting)),
             LargeDestination::NotOpened | LargeDestination::Discarded => {}

@@ -1,13 +1,16 @@
-use crate::checksum::crc32;
+use crate::checksum::{Crc32, crc32};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs::File;
+use std::io::Write;
 use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::SystemTime;
 
-use crate::codec::{BlockDecompressor, BlockPosition, DefaultDecompressor};
+use crate::codec::{
+    BlockDecompressor, BlockPosition, CorruptData, DefaultDecompressor, StreamRest,
+};
 use crate::error::{Action, IoContext};
 use crate::format::{
     ArchiveOffset, CheckedEntry, DirectoryLocation, INDEX_FOOTER_LEN, LOCAL_HEADER_FIXED_LEN,
@@ -18,6 +21,8 @@ use crate::storage::{PositionalFile, independent_handle};
 use crate::{EntryKind, Error, ExtractSummary, Extractor, FormatError, Method};
 
 const LARGEST_IDLE_BUFFER_BYTES: usize = 1 << 20;
+pub(crate) const LONGEST_PIECE: usize = 1 << 20;
+const CACHE_FRIENDLY_CHUNK_LEN: usize = 512 << 10;
 const EXPECTED_LOCAL_EXTRA_LEN: u64 = 64;
 
 pub(crate) enum Source<'a> {
@@ -277,7 +282,78 @@ pub(crate) struct ArchiveView<'r> {
     handle: Option<File>,
 }
 
+enum StreamError {
+    Corrupt,
+    Other(Error),
+}
+
+impl From<CorruptData> for StreamError {
+    fn from(_: CorruptData) -> Self {
+        Self::Corrupt
+    }
+}
+
+impl From<Error> for StreamError {
+    fn from(error: Error) -> Self {
+        Self::Other(error)
+    }
+}
+
 impl ArchiveView<'_> {
+    pub(crate) fn inflate_in_chunks<D: BlockDecompressor>(
+        &self,
+        entry: &Entry,
+        longest_chunk: usize,
+        compressed: &mut Vec<u8>,
+        decompressor: &mut D,
+        mut emit: impl FnMut(u64, &[u8]) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let mut next = self.content_start(entry, compressed)?;
+        let end = next.after(entry.compressed_size());
+        let mut done_len = 0;
+        let mut emit_checked = |content: &[u8]| {
+            let offset = done_len;
+            done_len += content.len() as u64;
+            if done_len > entry.size() {
+                return Err(StreamError::Corrupt);
+            }
+            Ok(emit(offset, content)?)
+        };
+        decompressor.start_stream(longest_chunk);
+        let mut result = Ok(());
+        let mut rest = StreamRest::MoreFollows;
+        while result.is_ok() && rest == StreamRest::MoreFollows {
+            let len = (end.0 - next.0).min(LONGEST_PIECE as u64) as usize;
+            let piece = self.read_at(next, len, compressed)?;
+            next = next.after(len as u64);
+            if next == end {
+                rest = StreamRest::Nothing;
+            }
+            result = decompressor.continue_stream(piece, rest, &mut emit_checked);
+        }
+        match result {
+            Ok(()) if done_len == entry.size() => Ok(()),
+            Ok(()) | Err(StreamError::Corrupt) => Err(entry.damaged()),
+            Err(StreamError::Other(error)) => Err(error),
+        }
+    }
+
+    fn copy_in_chunks(
+        &self,
+        entry: &Entry,
+        buffer: &mut Vec<u8>,
+        mut emit: impl FnMut(&[u8]) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let mut next = self.content_start(entry, buffer)?;
+        let end = next.after(entry.compressed_size());
+        while next < end {
+            let len = (end.0 - next.0).min(LONGEST_PIECE as u64) as usize;
+            emit(self.read_at(next, len, buffer)?)?;
+            next = next.after(len as u64);
+        }
+        Ok(())
+    }
+
     pub(crate) fn read_at<'b>(
         &'b self,
         start: ArchiveOffset,
@@ -395,6 +471,35 @@ impl ArchiveReader<'_> {
             &mut scratch.decompressor,
             &mut scratch.content,
         )
+    }
+}
+
+impl ArchiveReader<'_> {
+    pub fn read_to(&mut self, entry: &Entry, output: &mut impl Write) -> Result<(), Error> {
+        entry.refuse_unsupported()?;
+        let scratch = &mut **self.scratch;
+        let mut checksum = Crc32::default();
+        let mut write = |content: &[u8]| {
+            checksum.append(Crc32::of(content));
+            output.write_all(content).map_err(Error::Output)
+        };
+        match entry.method() {
+            Method::Deflated => self.view.inflate_in_chunks(
+                entry,
+                CACHE_FRIENDLY_CHUNK_LEN,
+                &mut scratch.compressed,
+                &mut scratch.decompressor,
+                |_, content| write(content),
+            )?,
+            _ => self
+                .view
+                .copy_in_chunks(entry, &mut scratch.compressed, write)?,
+        }
+        if checksum.value() == entry.crc32() {
+            Ok(())
+        } else {
+            Err(entry.damaged())
+        }
     }
 }
 

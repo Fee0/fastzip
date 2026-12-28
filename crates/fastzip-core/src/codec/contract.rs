@@ -153,36 +153,36 @@ fn malformed_blocks_are_refused<D: BlockDecompressor>() {
 fn streams_decode_from_any_input_pieces<D: BlockDecompressor>() {
     let input = [repetitive_text(3 << 20), random_bytes(1 << 20)].concat();
     let compressed = miniz_oxide::deflate::compress_to_vec(&input, 6);
-    for piece_len in [1000, 1 << 16, compressed.len()] {
-        let mut pieces = compressed.chunks(piece_len).peekable();
-        let mut decoded = Vec::new();
-        let result: Result<(), CorruptData> = D::new().decompress_stream(
-            |buffer| {
-                buffer.extend_from_slice(pieces.next().unwrap());
-                Ok(match pieces.peek() {
-                    Some(_) => StreamInput::MoreFollows,
-                    None => StreamInput::End,
-                })
-            },
-            |output| {
-                decoded.extend_from_slice(output);
-                Ok(())
-            },
-        );
-        assert_eq!(result, Ok(()));
-        assert!(decoded == input, "pieces of {piece_len}");
+    let mut decompressor = D::new();
+    for longest_output in [1 << 16, 1 << 20] {
+        for piece_len in [1000, 1 << 16, compressed.len()] {
+            let mut decoded = Vec::new();
+            decompressor.start_stream(longest_output);
+            let mut pieces = compressed.chunks(piece_len).peekable();
+            while let Some(piece) = pieces.next() {
+                let rest = match pieces.peek() {
+                    Some(_) => StreamRest::MoreFollows,
+                    None => StreamRest::Nothing,
+                };
+                let result: Result<(), CorruptData> =
+                    decompressor.continue_stream(piece, rest, |output| {
+                        decoded.extend_from_slice(output);
+                        Ok(())
+                    });
+                assert_eq!(result, Ok(()));
+            }
+            assert!(decoded == input, "pieces of {piece_len}");
+        }
     }
 }
 
 fn cut_off_streams_are_refused<D: BlockDecompressor>() {
     let compressed = miniz_oxide::deflate::compress_to_vec(&repetitive_text(100_000), 6);
-    let result: Result<(), CorruptData> = D::new().decompress_stream(
-        |buffer| {
-            buffer.extend_from_slice(&compressed[..compressed.len() / 2]);
-            Ok(StreamInput::End)
-        },
-        |_| Ok(()),
-    );
+    let mut decompressor = D::new();
+    decompressor.start_stream(1 << 16);
+    let first_half = &compressed[..compressed.len() / 2];
+    let result: Result<(), CorruptData> =
+        decompressor.continue_stream(first_half, StreamRest::Nothing, |_| Ok(()));
     assert_eq!(result, Err(CorruptData));
 }
 

@@ -5,15 +5,14 @@ use std::sync::{Mutex, MutexGuard};
 use super::plan::{Plan, SelectedFile, WorkUnit};
 use super::target::{LargeOutput, Outcome, Target};
 use crate::Error;
-use crate::archive::{Archive, ArchiveView, Entry, decode};
-use crate::codec::{BlockDecompressor, BlockPosition, CorruptData, StreamInput};
+use crate::archive::{Archive, ArchiveView, Entry, LONGEST_PIECE, decode};
+use crate::codec::{BlockDecompressor, BlockPosition};
 use crate::engine::WorkQueue;
 use crate::format::{
     ArchiveOffset, BlockSize, FormatError, UncompressedLen, content_start_in_local_entry,
 };
 use crate::progress::Progress;
 
-const STREAM_INPUT_LEN: usize = 1 << 20;
 const WAITING_CHUNKS_PER_THREAD: usize = 4;
 
 pub(super) struct DecodedChunk {
@@ -75,23 +74,6 @@ pub(super) struct Worker<'r, 'c, D> {
     compressed: Vec<u8>,
     content: Vec<u8>,
     pub(super) tally: Tally,
-}
-
-enum StreamError {
-    Corrupt,
-    Other(Error),
-}
-
-impl From<CorruptData> for StreamError {
-    fn from(_: CorruptData) -> Self {
-        Self::Corrupt
-    }
-}
-
-impl From<Error> for StreamError {
-    fn from(error: Error) -> Self {
-        Self::Other(error)
-    }
 }
 
 impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
@@ -228,50 +210,29 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
 
     fn extract_stream(&mut self, large_file: usize) -> Result<(), Error> {
         let shared = self.shared;
-        let file = &shared.files[shared.plan.large_files[large_file].file];
-        let mut next = self.content_start(large_file)?;
-        let end = next.after(file.entry.compressed_size());
+        let entry = shared.files[shared.plan.large_files[large_file].file].entry;
         let crowd = (shared.threads - 1) * WAITING_CHUNKS_PER_THREAD;
-        let mut offset = 0;
-
-        let (view, compressed, tally) = (&self.view, &mut self.compressed, &mut self.tally);
-        let result: Result<(), StreamError> = self.decompressor.decompress_stream(
-            |input| {
-                let len = ((end.0 - next.0) as usize).min(STREAM_INPUT_LEN);
-                input.extend_from_slice(view.read_at(next, len, compressed)?);
-                next = next.after(len as u64);
-                Ok(if next == end {
-                    StreamInput::End
-                } else {
-                    StreamInput::MoreFollows
-                })
-            },
-            |output| {
+        let tally = &mut self.tally;
+        self.view.inflate_in_chunks(
+            entry,
+            LONGEST_PIECE,
+            &mut self.compressed,
+            &mut self.decompressor,
+            |offset, content| {
                 if shared.queue.is_stopped() {
-                    return Err(Error::Cancelled.into());
-                }
-                let start = offset;
-                offset += output.len() as u64;
-                if offset > file.entry.size() {
-                    return Err(StreamError::Corrupt);
+                    return Err(Error::Cancelled);
                 }
                 if shared.queue.has_waiting_follow_ups(crowd) {
-                    write_chunk(shared, large_file, start, output, tally)?;
-                } else {
-                    shared.queue.push_follow_ups([DecodedChunk {
-                        large_file,
-                        offset: start,
-                        bytes: shared.buffer_with(output),
-                    }]);
+                    return write_chunk(shared, large_file, offset, content, tally);
                 }
+                shared.queue.push_follow_ups([DecodedChunk {
+                    large_file,
+                    offset,
+                    bytes: shared.buffer_with(content),
+                }]);
                 Ok(())
             },
-        );
-        match result {
-            Ok(()) if offset == file.entry.size() => Ok(()),
-            Ok(()) | Err(StreamError::Corrupt) => Err(file.entry.damaged()),
-            Err(StreamError::Other(error)) => Err(error),
-        }
+        )
     }
 
     pub(super) fn write_chunk(&mut self, chunk: DecodedChunk) -> Result<(), Error> {

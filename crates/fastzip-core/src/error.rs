@@ -13,7 +13,7 @@ pub enum Error {
         path: PathBuf,
         source: io::Error,
     },
-    #[error("cannot write the archive: {0}")]
+    #[error("cannot write the output: {0}")]
     Output(#[source] io::Error),
     #[error("'{}' already exists", .0.display())]
     AlreadyExists(PathBuf),

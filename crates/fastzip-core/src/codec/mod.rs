@@ -63,17 +63,20 @@ pub(crate) trait BlockDecompressor {
         out: &mut [u8],
     ) -> Result<(), CorruptData>;
 
-    fn decompress_stream<E: From<CorruptData>>(
+    fn start_stream(&mut self, longest_output: usize);
+
+    fn continue_stream<E: From<CorruptData>>(
         &mut self,
-        next_input: impl FnMut(&mut Vec<u8>) -> Result<StreamInput, E>,
+        input: &[u8],
+        rest: StreamRest,
         emit: impl FnMut(&[u8]) -> Result<(), E>,
     ) -> Result<(), E>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum StreamInput {
+pub(crate) enum StreamRest {
     MoreFollows,
-    End,
+    Nothing,
 }
 
 pub(crate) fn compress_or_store<C: BlockCompressor>(

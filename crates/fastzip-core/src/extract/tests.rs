@@ -428,3 +428,38 @@ fn a_shared_top_folder_is_recognised() {
     assert_eq!(named(&["photos/a", "b"]).only_top_folder(), None);
     assert_eq!(named(&["photos/a", "photos2/b"]).only_top_folder(), None);
 }
+
+#[test]
+fn large_entries_can_be_read_piece_by_piece() {
+    let files = varied_files();
+    for bytes in [
+        packed_by_us(&files, Level::default()),
+        packed_by_us(&files, Level::STORE),
+        packed_by_the_zip_crate(&files),
+    ] {
+        let archive = Archive::from_bytes(bytes).unwrap();
+        let mut reader = archive.reader();
+        for (name, content) in &files {
+            let mut copy = Vec::new();
+            reader
+                .read_to(archive.entry(name).unwrap(), &mut copy)
+                .unwrap();
+            assert!(copy == *content, "{name}");
+        }
+    }
+}
+
+#[test]
+fn reading_piece_by_piece_notices_damage() {
+    for level in [Level::default(), Level::STORE] {
+        let files = Files::from([("random".to_owned(), varied_files()["random"].clone())]);
+        let mut bytes = packed_by_us(&files, level);
+        let middle = bytes.len() / 2;
+        bytes[middle] ^= 0xFF;
+        let archive = Archive::from_bytes(bytes).unwrap();
+        let result = archive
+            .reader()
+            .read_to(&archive.entries()[0], &mut io::sink());
+        assert!(matches!(result, Err(Error::DamagedContent { .. })));
+    }
+}
