@@ -14,6 +14,7 @@ More scripts, all for fastzip itself:
 |---|---|
 | `compare.py` | fastzip and its best rival libraries, taking turns in random order; the fairest speed comparison |
 | `duel.py <set> <rounds> [minutes] [library:variant,...]` | unzipping to disk against `piz` and `ripzip`, or the named libraries, over many paired rounds, with an interval |
+| `versions.py <folder> <rounds> <old.exe> <new.exe>` | two builds of fastzip, unzipping large files to disk, over paired rounds |
 | `tools.py <zipflare.exe>` | whole programs: fastzip, Zipflare and 7-Zip |
 | `levels.py <zipflare.exe>` | speed and size at the fastest, default and smallest level |
 | `linux.sh` | fastzip and pigz on Linux |
@@ -69,6 +70,10 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 - **pigz, Linux:** one 100 MB text file at 567 MB/s against 265 for `pigz -6`, output 0.4% larger.
 - **Size against the `zip` crate:** 0.03% to 2% smaller, `media` equal, `tiny` 8% larger, because each file carries
   an exact timestamp.
+- **Large files on Windows:** files from 64 MiB in fastzip's own archives, and stored ones, are written strictly in order
+  (`results/versions-windows.txt`). Against the build before that: 418 MB file 1.10x with 4 threads (95% interval 1.05 to 1.14) and
+  1.14x with 16 (1.05 to 1.18), `enwik8` 1.13-1.17x, stored files 1.4-1.5x from 8 threads on. Twelve medium files (`silesia`) did not gain,
+  and Linux did not either, so both keep writing blocks as they finish.
 - **Known weak spots:** zipping `incompressible` in memory is slower on all threads than on one (626 against 1,080 MB/s),
   and Linux unzips `incompressible` and `media` about a quarter slower with 16 threads than with 6 to 8.
 

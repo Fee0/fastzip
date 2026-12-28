@@ -3,7 +3,8 @@ use std::ops::Range;
 use std::sync::{Mutex, MutexGuard};
 
 use super::plan::{Plan, SelectedFile, WorkUnit};
-use super::target::{LargeOutput, Outcome, Target};
+use super::target::{LargeOutput, LargeWriter, Outcome, Target};
+use super::write_order::{Place, Turn, WritingTurn};
 use crate::Error;
 use crate::archive::{Archive, ArchiveView, Entry, LONGEST_PIECE, decode};
 use crate::codec::{BlockDecompressor, BlockPosition};
@@ -14,11 +15,18 @@ use crate::format::{
 use crate::progress::Progress;
 
 const WAITING_CHUNKS_PER_THREAD: usize = 4;
+const IS_WRITING_FAR_AHEAD_SLOW: bool = cfg!(windows);
+const SMALLEST_FILE_WRITTEN_IN_ORDER_BYTES: u64 = 64 << 20;
 
 pub(super) struct DecodedChunk {
     large_file: usize,
     offset: u64,
     bytes: Vec<u8>,
+}
+
+pub(super) struct FinishedBlock {
+    bytes: Vec<u8>,
+    checksum: Crc32,
 }
 
 pub(super) struct Shared<'r, 'c> {
@@ -157,6 +165,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         let offset = index.block_size.start_of(block as u64);
         let len = index.block_size.len_of(block as u64, size);
         let part = offset..offset + len as u64;
+        let place = place_in_order(shared, large_file, part.clone());
         let damaged = || Error::DamagedContent {
             name: file.entry.name().to_owned(),
             bytes: part.clone(),
@@ -180,14 +189,13 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         if checksum.value() != record.crc32 {
             return Err(damaged());
         }
-        write_part(
-            shared,
-            large_file,
-            offset,
-            content,
-            checksum,
-            &mut self.tally,
-        )
+        let tally = &mut self.tally;
+        match place {
+            Some(place) => {
+                write_block_in_order(shared, large_file, place, content, checksum, tally)
+            }
+            None => write_part(shared, large_file, offset, content, checksum, tally),
+        }
     }
 
     fn extract_stored_block(&mut self, large_file: usize, block: u64) -> Result<(), Error> {
@@ -195,17 +203,17 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         let file = &shared.files[shared.plan.large_files[large_file].file];
         let offset = BlockSize::STORED_COPY.start_of(block);
         let len = BlockSize::STORED_COPY.len_of(block, UncompressedLen(file.entry.size()));
+        let place = place_in_order(shared, large_file, offset..offset + len as u64);
         let start = self.content_start(large_file)?.after(offset);
         let content = self.view.read_at(start, len, &mut self.compressed)?;
         let checksum = Crc32::of(content);
-        write_part(
-            shared,
-            large_file,
-            offset,
-            content,
-            checksum,
-            &mut self.tally,
-        )
+        let tally = &mut self.tally;
+        match place {
+            Some(place) => {
+                write_block_in_order(shared, large_file, place, content, checksum, tally)
+            }
+            None => write_part(shared, large_file, offset, content, checksum, tally),
+        }
     }
 
     fn extract_stream(&mut self, large_file: usize) -> Result<(), Error> {
@@ -270,17 +278,101 @@ fn write_part(
     checksum: Crc32,
     tally: &mut Tally,
 ) -> Result<(), Error> {
-    let file = &shared.files[shared.plan.large_files[large_file].file];
-    let output = &shared.outputs[large_file];
-    let writer = output.writer(file, shared.target)?;
+    let writer = writer_for(shared, large_file)?;
     writer.write_at(content, offset)?;
-    let part: Range<u64> = offset..offset + content.len() as u64;
-    if let Some(outcome) = output.part_done(file, writer, part, checksum)? {
+    let part = offset..offset + content.len() as u64;
+    count_written_part(shared, large_file, writer, part, checksum, tally)
+}
+
+fn place_in_order<'r>(
+    shared: &'r Shared<'_, '_>,
+    large_file: usize,
+    part: Range<u64>,
+) -> Option<Place<'r, FinishedBlock>> {
+    let file = &shared.files[shared.plan.large_files[large_file].file];
+    let is_large_enough = file.entry.size() >= SMALLEST_FILE_WRITTEN_IN_ORDER_BYTES;
+    let is_worthwhile = IS_WRITING_FAR_AHEAD_SLOW && is_large_enough;
+    is_worthwhile.then(|| shared.outputs[large_file].block_order.place_for(part))
+}
+
+fn write_block_in_order(
+    shared: &Shared<'_, '_>,
+    large_file: usize,
+    place: Place<'_, FinishedBlock>,
+    content: &[u8],
+    checksum: Crc32,
+    tally: &mut Tally,
+) -> Result<(), Error> {
+    let part = place.part();
+    let writer = writer_for(shared, large_file)?;
+    let LargeWriter::File(_) = writer else {
+        place.nothing_to_write();
+        return count_written_part(shared, large_file, writer, part, checksum, tally);
+    };
+    drop(writer);
+    match place.turn() {
+        Turn::NeverBecauseAnEarlierPartFailed => Ok(()),
+        Turn::Now(turn) => {
+            let end = part.end;
+            write_part(shared, large_file, part.start, content, checksum, tally)?;
+            turn.written_up_to(end);
+            write_left_blocks(shared, large_file, turn, tally)
+        }
+        Turn::Later(room) => {
+            let block = FinishedBlock {
+                bytes: shared.buffer_with(content),
+                checksum,
+            };
+            match room.leave(block) {
+                Some(turn) => write_left_blocks(shared, large_file, turn, tally),
+                None => Ok(()),
+            }
+        }
+    }
+}
+
+fn write_left_blocks(
+    shared: &Shared<'_, '_>,
+    large_file: usize,
+    turn: WritingTurn<'_, FinishedBlock>,
+    tally: &mut Tally,
+) -> Result<(), Error> {
+    let mut next = turn.next_left_part();
+    while let Some((turn, part, block)) = next {
+        write_part(
+            shared,
+            large_file,
+            part.start,
+            &block.bytes,
+            block.checksum,
+            tally,
+        )?;
+        shared.spare_buffers().push(block.bytes);
+        turn.written_up_to(part.end);
+        next = turn.next_left_part();
+    }
+    Ok(())
+}
+
+fn writer_for(shared: &Shared<'_, '_>, large_file: usize) -> Result<LargeWriter, Error> {
+    let file = &shared.files[shared.plan.large_files[large_file].file];
+    shared.outputs[large_file].writer(file, shared.target)
+}
+
+fn count_written_part(
+    shared: &Shared<'_, '_>,
+    large_file: usize,
+    writer: LargeWriter,
+    part: Range<u64>,
+    checksum: Crc32,
+    tally: &mut Tally,
+) -> Result<(), Error> {
+    let file = &shared.files[shared.plan.large_files[large_file].file];
+    let len = part.end - part.start;
+    if let Some(outcome) = shared.outputs[large_file].part_done(file, writer, part, checksum)? {
         tally.count(outcome, file.entry);
     }
-    shared
-        .progress
-        .advance(content.len() as u64, file.entry.name());
+    shared.progress.advance(len, file.entry.name());
     Ok(())
 }
 

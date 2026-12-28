@@ -10,6 +10,8 @@ use std::time::SystemTime;
 use tempfile::NamedTempFile;
 
 use super::plan::SelectedFile;
+use super::worker::FinishedBlock;
+use super::write_order::WriteOrder;
 use crate::archive::Entry;
 use crate::error::{Action, IoContext};
 use crate::storage::PositionalFile;
@@ -201,6 +203,7 @@ impl Target {
 }
 
 pub(super) struct LargeOutput {
+    pub(super) block_order: WriteOrder<FinishedBlock>,
     state: Mutex<LargeState>,
 }
 
@@ -235,6 +238,7 @@ impl LargeWriter {
 impl LargeOutput {
     pub(super) fn new(size: u64) -> Self {
         Self {
+            block_order: WriteOrder::default(),
             state: Mutex::new(LargeState {
                 destination: LargeDestination::NotOpened,
                 missing_bytes: size,

@@ -4,6 +4,7 @@ mod target;
 #[cfg(test)]
 mod tests;
 mod worker;
+mod write_order;
 
 use std::fs;
 use std::io;

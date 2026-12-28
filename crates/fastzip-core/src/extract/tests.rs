@@ -553,3 +553,75 @@ fn a_folder_holding_only_a_link_is_created() {
         .unwrap();
     assert!(folder.path().join("links/link").is_symlink());
 }
+
+fn one_file_large_enough_to_be_written_in_order() -> Files {
+    let mut content = repetitive_text(MIB + 1).repeat(66);
+    for (index, block) in content.chunks_mut(MIB).enumerate() {
+        block[0] = index as u8;
+    }
+    Files::from([("large".to_owned(), content)])
+}
+
+fn stored_by_the_zip_crate(files: &Files) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (name, content) in files {
+        writer.start_file(name.as_str(), options).unwrap();
+        writer.write_all(content).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+#[test]
+fn files_written_in_order_extract_completely_with_any_thread_count() {
+    let files = one_file_large_enough_to_be_written_in_order();
+    for archive in [
+        packed_by_us(&files, Level::default()),
+        stored_by_the_zip_crate(&files),
+    ] {
+        let archive = Archive::from_bytes(&archive).unwrap();
+        for count in [1, 2, 16] {
+            let folder = TempDir::new().unwrap();
+            let extractor = Extractor::new().threads(threads(count));
+            extractor.extract(&archive, folder.path()).unwrap();
+            assert!(read_folder(folder.path()) == files, "{count} threads");
+        }
+        Extractor::new().verify(&archive).unwrap();
+    }
+}
+
+#[test]
+fn damage_in_a_file_written_in_order_ends_with_an_error_and_no_file() {
+    let files = one_file_large_enough_to_be_written_in_order();
+    let intact = packed_by_us(&files, Level::default());
+    for position in [100, intact.len() / 2] {
+        let mut damaged = intact.clone();
+        damaged[position] ^= 0x55;
+        let archive = Archive::from_bytes(&damaged).unwrap();
+        for count in [1, 2, 16] {
+            let folder = TempDir::new().unwrap();
+            let extractor = Extractor::new().threads(threads(count));
+            let outcome = extractor.extract(&archive, folder.path());
+            assert!(matches!(outcome, Err(Error::DamagedContent { .. })));
+            assert!(read_folder(folder.path()).is_empty());
+        }
+    }
+}
+
+#[test]
+fn cancelling_stops_while_a_file_is_written_in_order() {
+    let files = one_file_large_enough_to_be_written_in_order();
+    let archive = packed_by_us(&files, Level::default());
+    let archive = Archive::from_bytes(&archive).unwrap();
+    for count in [1, 2, 16] {
+        let folder = TempDir::new().unwrap();
+        let token = CancelToken::new();
+        let extractor = Extractor::new()
+            .threads(threads(count))
+            .cancel_with(&token)
+            .on_progress(|_| token.cancel());
+        let outcome = extractor.extract(&archive, folder.path());
+        assert!(matches!(outcome, Err(Error::Cancelled)));
+        assert!(read_folder(folder.path()).is_empty());
+    }
+}
