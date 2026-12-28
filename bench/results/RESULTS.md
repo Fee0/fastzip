@@ -82,8 +82,8 @@ MB/s of uncompressed data, median of the timed runs. Higher is faster.
 
 | Library | Geomean | silesia | source | enwik8 | logs | tiny | incompressible | media |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| fastzip[1 thread] | **269** | 926 | 29 | 972 | 1688 | 1.4 | 1787 | 874 |
-| fastzip[1 thread, timestamps] | **245** | 911 | 27 | 968 | 1665 | 0.8 | 1867 | 897 |
+| fastzip[1 thread] | **278** | 977 | 44 | 974 | 1695 | 1.0 | 1869 | 909 |
+| fastzip[1 thread, timestamps] | **226** | 974 | 15 | 968 | 1696 | 0.8 | 1730 | 911 |
 | exarch-core | **144** | 430 | 20 | 328 | 844 | 0.7 | 1279 | 647 |
 | zip[zlib-ng] | **128** | 419 | 19 | 319 | 860 | 0.4 | 1275 | 495 |
 | zip | **124** | 358 | 21 | 286 | 694 | 0.4 | 1376 | 521 |
@@ -100,8 +100,8 @@ MB/s of uncompressed data, median of the timed runs. Higher is faster.
 
 | Library | Geomean | silesia | source | enwik8 | logs | tiny | incompressible | media |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| fastzip | **775** | 2750 | 250 | 1135 | 4882 | 3.5 | 5477 | 2310 |
-| fastzip[timestamps] | **562** | 2728 | 217 | 1152 | 4813 | 2.2 | 1011 | 2453 |
+| fastzip[timestamps] | **692** | 2812 | 206 | 1179 | 4057 | 2.1 | 5436 | 2351 |
+| fastzip | **646** | 2683 | 71 | 1184 | 4467 | 3.5 | 5559 | 2372 |
 | ripzip | **358** | 1473 | 113 | 406 | 2660 | 1.8 | 2420 | 992 |
 | zip[zlib-ng]+rayon | **298** | 1322 | 43 | 335 | 2597 | 1.2 | 4320 | 787 |
 | zip+rayon | **285** | 1155 | 60 | 285 | 1838 | 1.3 | 4376 | 734 |
@@ -152,13 +152,13 @@ MB/s of uncompressed data, median of the timed runs. Higher is faster.
 
 Median interquartile range / median over 681 cases: 5%. Widest:
 
+- 298% extract fastzip[timestamps] source
 - 283% extract zip+rayon incompressible
 - 170% extract zip[miniz_oxide]+rayon incompressible
-- 148% extract fastzip[timestamps] source
+- 149% extract fastzip[1 thread, timestamps] tiny
 - 141% extract ripzip source
 - 134% extract ripunzip source
-- 132% extract fastzip source
+- 131% extract fastzip source
 - 116% extract eazip+parallel source
 - 112% extract ripzip incompressible
-- 95% extract fastzip[1 thread, timestamps] tiny
 - 92% extract zip[zlib-ng]+rayon source
