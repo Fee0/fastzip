@@ -14,6 +14,8 @@ const USEFUL_WRITERS_PER_FILE: usize = 6;
 const BATCH_LEN_BYTES: u64 = 512 << 10;
 const BATCH_MAX_ENTRIES: usize = 8;
 const DISTANT_ARCHIVE_PARTS: usize = 16;
+const IS_WRITING_FAR_AHEAD_SLOW: bool = cfg!(windows);
+const SMALLEST_FILE_WRITTEN_IN_ORDER_BYTES: u64 = 64 << 20;
 const LONGEST_LINK_TARGET: u64 = 64 << 10;
 
 pub(super) struct SelectedFile<'a> {
@@ -143,6 +145,7 @@ pub(super) struct LargeFile {
 pub(super) struct Plan {
     pub(super) units: Vec<WorkUnit>,
     pub(super) large_files: Vec<LargeFile>,
+    pub(super) file_written_in_order: Option<usize>,
     side_by_side: SideBySide,
 }
 
@@ -199,7 +202,19 @@ impl Plan {
         plan.add_batch(batch_start..files.len());
         plan.flush_side_by_side();
         plan.keep_threads_in_distant_folders();
+        if IS_WRITING_FAR_AHEAD_SLOW {
+            plan.file_written_in_order = plan.only_very_large_file(files);
+        }
         plan
+    }
+
+    fn only_very_large_file(&self, files: &[SelectedFile<'_>]) -> Option<usize> {
+        let mut very_large = (0..self.large_files.len()).filter(|&large_file| {
+            let entry = files[self.large_files[large_file].file].entry;
+            entry.size() >= SMALLEST_FILE_WRITTEN_IN_ORDER_BYTES
+        });
+        let first = very_large.next();
+        first.filter(|_| very_large.next().is_none())
     }
 
     fn keep_threads_in_distant_folders(&mut self) {

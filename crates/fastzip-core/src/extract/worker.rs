@@ -15,8 +15,6 @@ use crate::format::{
 use crate::progress::Progress;
 
 const WAITING_CHUNKS_PER_THREAD: usize = 4;
-const IS_WRITING_FAR_AHEAD_SLOW: bool = cfg!(windows);
-const SMALLEST_FILE_WRITTEN_IN_ORDER_BYTES: u64 = 64 << 20;
 
 pub(super) struct DecodedChunk {
     large_file: usize,
@@ -289,10 +287,8 @@ fn place_in_order<'r>(
     large_file: usize,
     part: Range<u64>,
 ) -> Option<Place<'r, FinishedBlock>> {
-    let file = &shared.files[shared.plan.large_files[large_file].file];
-    let is_large_enough = file.entry.size() >= SMALLEST_FILE_WRITTEN_IN_ORDER_BYTES;
-    let is_worthwhile = IS_WRITING_FAR_AHEAD_SLOW && is_large_enough;
-    is_worthwhile.then(|| shared.outputs[large_file].block_order.place_for(part))
+    let is_in_order = shared.plan.file_written_in_order == Some(large_file);
+    is_in_order.then(|| shared.outputs[large_file].block_order.place_for(part))
 }
 
 fn write_block_in_order(

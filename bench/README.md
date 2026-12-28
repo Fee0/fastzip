@@ -70,10 +70,11 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 - **pigz, Linux:** one 100 MB text file at 567 MB/s against 265 for `pigz -6`, output 0.4% larger.
 - **Size against the `zip` crate:** 0.03% to 2% smaller, `media` equal, `tiny` 8% larger, because each file carries
   an exact timestamp.
-- **Large files on Windows:** files from 64 MiB in fastzip's own archives, and stored ones, are written strictly in order
-  (`results/versions-windows.txt`). Against the build before that: 418 MB file 1.10x with 4 threads (95% interval 1.05 to 1.14) and
-  1.14x with 16 (1.05 to 1.18), `enwik8` 1.13-1.17x, stored files 1.4-1.5x from 8 threads on. Twelve medium files (`silesia`) did not gain,
-  and Linux did not either, so both keep writing blocks as they finish.
+- **One large file on Windows:** if exactly one file of 64 MiB or more is unpacked from fastzip's own archive, or a stored one, its
+  blocks are written strictly in order (`results/versions-windows.txt`). Against the build before that, with 95% intervals:
+  418 MB file 1.10x with 4 threads (1.05 to 1.14) and 1.14x with 16 (1.05 to 1.18); `enwik8` 1.19x (1.10 to 1.29) and 1.20x (1.15 to 1.46);
+  stored `enwik8` 1.27x (1.17 to 1.33) and 1.39x (1.29 to 1.44). Peak memory is about 10 MB higher. Four large files at once were slower
+  in order (0.93x), and medium files and Linux did not gain, so those keep writing blocks as they finish.
 - **Known weak spots:** zipping `incompressible` in memory is slower on all threads than on one (626 against 1,080 MB/s),
   and Linux unzips `incompressible` and `media` about a quarter slower with 16 threads than with 6 to 8.
 

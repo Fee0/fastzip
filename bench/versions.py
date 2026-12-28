@@ -13,7 +13,12 @@ WORK.mkdir(parents=True, exist_ok=True)
 call = lambda *a: subprocess.run([str(x) for x in a], check=True, stdout=subprocess.DEVNULL)
 if not (T / "big.tar").exists():
     shutil.unpack_archive(T / "big.zip", T)
-sets = {"own big.tar": T / "big.tar", "own enwik8": B / "corpus/enwik8", "own silesia": B / "corpus/silesia"}
+four = T / "four"
+if not four.exists():
+    four.mkdir()
+    for i in range(4):
+        shutil.copy(B / "corpus/enwik8/enwik8", four / f"copy {i}")
+sets = {"own four enwik8": four, "own big.tar": T / "big.tar", "own enwik8": B / "corpus/enwik8", "own silesia": B / "corpus/silesia"}
 archives = {}
 for name, source in sets.items():
     archives[name] = T / (name.replace(" ", "-") + ".zip")
@@ -24,6 +29,11 @@ for name, source in {"big.tar": T / "big.tar", "enwik8": B / "corpus/enwik8/enwi
     if not archives[f"stored {name}"].exists():
         with zipfile.ZipFile(archives[f"stored {name}"], "w") as z:
             z.write(source, name)
+archives["stored four enwik8"] = T / "stored-four.zip"
+if not archives["stored four enwik8"].exists():
+    with zipfile.ZipFile(archives["stored four enwik8"], "w") as z:
+        for p in sorted(four.iterdir()):
+            z.write(p, p.name)
 archives |= {"foreign incompressible": B / "corpus/incompressible.zip", "foreign enwik8": B / "corpus/enwik8.zip"}
 archives = {a: p for a, p in archives.items() if a in os.environ.get("CASES", a).split(",")}
 THREADS = [int(t) for t in os.environ.get("THREADS", "1,4,8,16").split(",")]

@@ -625,3 +625,27 @@ fn cancelling_stops_while_a_file_is_written_in_order() {
         assert!(read_folder(folder.path()).is_empty());
     }
 }
+
+#[test]
+fn only_a_single_very_large_file_is_written_in_order() {
+    let one = one_file_large_enough_to_be_written_in_order();
+    let mut with_medium_file = one.clone();
+    with_medium_file.insert("medium".to_owned(), repetitive_text(3 * MIB));
+    let mut two = one.clone();
+    two.insert("other".to_owned(), one["large"].clone());
+    for (files, name) in [
+        (&one, Some("large")),
+        (&with_medium_file, Some("large")),
+        (&two, None),
+    ] {
+        let archive = Archive::from_bytes(stored_by_the_zip_crate(files)).unwrap();
+        let selection = Selection::of(&archive, &NameFilter::default()).unwrap();
+        let plan = Plan::for_files(&archive, &selection.files);
+        let in_order = plan.file_written_in_order.map(|large_file| {
+            selection.files[plan.large_files[large_file].file]
+                .entry
+                .name()
+        });
+        assert_eq!(in_order, name.filter(|_| cfg!(windows)));
+    }
+}
