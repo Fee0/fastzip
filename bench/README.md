@@ -40,17 +40,23 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 
 ## Where fastzip stands (2026-12-28)
 
-- **Libraries, Windows:** ahead of the best rival in 55 of 56 cases. 54 are clear in `compare.py`; `tiny` to disk on all
-  threads needed the 30 paired rounds of `duel.py` (`results/duel.txt`): 1.22x `piz`, 95% interval 1.06 to 1.46.
-- **Behind in one case:** unzipping `source` to disk on all threads, at 0.58x `ripzip` and 0.63x `piz` over 29 rounds.
-  fastzip has the fastest single run (396 ms, `ripzip` 483), but in most runs every file operation on the drive hangs
-  together for up to 2 s, probably while NTFS writes its journal. The rivals recover sooner; why is unknown.
-  Didn't help: 3, 4, 6 or 8 threads, spreading the work over folders, not reserving file sizes, another access mode.
+- **Libraries, Windows:** ahead of the best rival in 54 of 56 cases, roughly even in the other two. The closest lead is
+  1.5%, reading `incompressible` in memory on all threads.
+- **Roughly even:** unzipping `source` and `tiny` to disk on all threads. The drive stalls for up to 2 s at a time, for every
+  library, so single runs vary up to tenfold and the two scripts disagree. `duel.py` has more rounds (`results/duel.txt`):
+
+  | Set | `compare.py`, 4 rounds | `duel.py` against `piz` | `duel.py` against `ripzip` |
+  |---|---:|---:|---:|
+  | `source` | 1.02x | 0.93x (95% interval 0.85 to 1.42) | 0.91x (0.79 to 1.08) |
+  | `tiny` | 0.88x | 1.10x (0.96 to 1.25) | 1.20x (1.04 to 1.34) |
+
+  `source` was at 0.58x `ripzip` while threads took neighbouring batches of 64 files. Batches of 8 from 16 distant parts of
+  the archive fixed most of that. Fewer threads, not reserving file sizes and another access mode made no difference.
 - **Timestamps:** fastzip restores them only on request, like every library here. `fastzip[timestamps]` measures that.
 - **`zip-codec`** counts as multi-threaded for unzipping to disk, as its async runtime keeps 7 threads busy there.
-- **Libraries, Linux, many small files (`results/linux.txt`):** ahead or even, except `source` on all threads
-  (93 ms, `ripzip` 87). Measured while fastzip still restored timestamps by default.
-- **Programs, Windows:** ahead of Zipflare and 7-Zip in all 21 cases of `tools.py`, at default level against `-mx1` for 7-Zip.
+- **Libraries, Linux, many small files (`results/linux.txt`):** against the best rival: `tiny` one 1.13x `zip-codec`, `tiny` all 1.29x `piz+rayon`,
+  `source` one 1.44x `zip-codec`, `source` all 1.35x `ripzip`. `ripunzip` failed once on `source` with an "Invalid local file header" error.
+- **Programs, Windows:** ahead of Zipflare and 7-Zip in all 21 cases of `tools.py` (measured before the new work split), at default level against `-mx1` for 7-Zip.
   The lead over Zipflare for zipping `enwik8` and `logs` was confirmed with pauses between the runs.
 - **Other levels (`results/levels.txt`):** Zipflare's level 1 is 9% faster on `silesia`, but its output is 22% larger.
   Its level 9 is 1% smaller there and takes twice as long. On `source`, fastzip is faster and smaller at every level.
