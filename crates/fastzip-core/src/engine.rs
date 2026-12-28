@@ -3,17 +3,11 @@ use std::sync::{Condvar, Mutex, MutexGuard};
 
 use crate::{CancelToken, Error};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum FollowUpOrder {
-    Parallel,
-    OneAtATime,
-}
-
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct QueueLimits {
     pub(crate) unit_count: usize,
     pub(crate) max_open_units: usize,
-    pub(crate) follow_up_order: FollowUpOrder,
+    pub(crate) max_running_follow_ups: usize,
 }
 
 pub(crate) struct WorkQueue<'c, F> {
@@ -92,10 +86,7 @@ impl<'c, F> WorkQueue<'c, F> {
             if state.is_stopped {
                 return None;
             }
-            let may_run_follow_up = match self.limits.follow_up_order {
-                FollowUpOrder::Parallel => true,
-                FollowUpOrder::OneAtATime => state.running_follow_ups == 0,
-            };
+            let may_run_follow_up = state.running_follow_ups < self.limits.max_running_follow_ups;
             if may_run_follow_up && let Some(follow_up) = state.follow_ups.pop_front() {
                 state.running_follow_ups += 1;
                 return Some((Job::FollowUp(follow_up), self.running(&mut state, true)));
@@ -183,7 +174,7 @@ mod tests {
         QueueLimits {
             unit_count,
             max_open_units,
-            follow_up_order: FollowUpOrder::Parallel,
+            max_running_follow_ups: usize::MAX,
         }
     }
 
@@ -233,7 +224,7 @@ mod tests {
     fn one_at_a_time_follow_ups_keep_their_order() {
         let cancel = CancelToken::new();
         let one_at_a_time = QueueLimits {
-            follow_up_order: FollowUpOrder::OneAtATime,
+            max_running_follow_ups: 1,
             ..limits(1, 1)
         };
         let queue = WorkQueue::new(one_at_a_time, &cancel);

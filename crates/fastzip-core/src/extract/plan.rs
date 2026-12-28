@@ -10,6 +10,7 @@ use crate::format::{ArchiveOffset, BlockSize, UncompressedLen};
 use crate::{EntryKind, Error, Method, Warning};
 
 const FILES_WRITTEN_SIDE_BY_SIDE: usize = 16;
+const USEFUL_WRITERS_PER_FILE: usize = 6;
 const BATCH_LEN_BYTES: u64 = 512 << 10;
 const BATCH_MAX_ENTRIES: usize = 64;
 const LONGEST_LINK_TARGET: u64 = 64 << 10;
@@ -189,6 +190,12 @@ impl Plan {
         plan.add_batch(batch_start..files.len());
         plan.flush_side_by_side();
         plan
+    }
+
+    pub(super) fn useful_writing_threads(&self) -> usize {
+        let is_batch = |unit: &&WorkUnit| matches!(unit, WorkUnit::Batch(_));
+        let batches = self.units.iter().filter(is_batch).count();
+        (batches + self.large_files.len() * USEFUL_WRITERS_PER_FILE).max(1)
     }
 
     fn add_batch(&mut self, files: Range<usize>) {

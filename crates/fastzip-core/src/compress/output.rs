@@ -6,21 +6,20 @@ use std::sync::Mutex;
 use tempfile::NamedTempFile;
 
 use super::layout::{LargeFileHeaders, PlacedBytes};
-use crate::engine::FollowUpOrder;
 use crate::error::{Action, IoContext};
 use crate::storage::PositionalFile;
 use crate::{Error, ExistingFiles};
 
 pub(super) trait ArchiveOutput: Sync {
     const LARGE_FILE_HEADERS: LargeFileHeaders;
-    const WRITE_ORDER: FollowUpOrder;
+    const MAX_WRITERS: usize;
 
     fn write(&self, placed: &PlacedBytes) -> io::Result<()>;
 }
 
 impl ArchiveOutput for File {
     const LARGE_FILE_HEADERS: LargeFileHeaders = LargeFileHeaders::FilledInAfterContent;
-    const WRITE_ORDER: FollowUpOrder = FollowUpOrder::Parallel;
+    const MAX_WRITERS: usize = 4;
 
     fn write(&self, placed: &PlacedBytes) -> io::Result<()> {
         self.write_fully_at(&placed.bytes, placed.offset.0)
@@ -47,7 +46,7 @@ impl<W: Write + Send> StreamOutput<W> {
 
 impl<W: Write + Send> ArchiveOutput for StreamOutput<W> {
     const LARGE_FILE_HEADERS: LargeFileHeaders = LargeFileHeaders::BeforeContentWithDescriptor;
-    const WRITE_ORDER: FollowUpOrder = FollowUpOrder::OneAtATime;
+    const MAX_WRITERS: usize = 1;
 
     fn write(&self, placed: &PlacedBytes) -> io::Result<()> {
         self.writer

@@ -194,7 +194,7 @@ impl<'h> Compressor<'h> {
             QueueLimits {
                 unit_count: plan.units.len(),
                 max_open_units: self.max_open_units(threads),
-                follow_up_order: O::WRITE_ORDER,
+                max_running_follow_ups: O::MAX_WRITERS,
             },
             &self.cancel,
         );

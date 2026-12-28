@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use crate::archive::Archive;
 use crate::codec::DefaultDecompressor;
-use crate::engine::{FollowUpOrder, Job, QueueLimits, WorkQueue, run_workers};
+use crate::engine::{Job, QueueLimits, WorkQueue, run_workers};
 use crate::error::{Action, IoContext};
 use crate::filter::NameFilter;
 use crate::progress::{EventHandler, Progress};
@@ -172,7 +172,10 @@ impl<'h> Extractor<'h> {
     ) -> Result<ExtractSummary, Error> {
         let plan = Plan::for_files(archive, &selection.files);
         let progress = Progress::start(self.on_event.as_ref(), selection.total_bytes());
-        let threads = self.threads.count();
+        let threads = match target {
+            Target::Discard => self.threads.count(),
+            Target::Folder { .. } => self.threads.count().min(plan.useful_writing_threads()),
+        };
         let outputs = plan
             .large_files
             .iter()
@@ -182,7 +185,7 @@ impl<'h> Extractor<'h> {
             QueueLimits {
                 unit_count: plan.units.len(),
                 max_open_units: usize::MAX,
-                follow_up_order: FollowUpOrder::Parallel,
+                max_running_follow_ups: usize::MAX,
             },
             &self.cancel,
         );
