@@ -2,7 +2,7 @@
 import json, math, pathlib, statistics
 B = pathlib.Path(__file__).parent
 M = json.loads((B / "corpus/manifest.json").read_text())
-SETS = ["silesia", "source", "enwik8", "logs", "tiny", "incompressible"]
+SETS = ["silesia", "source", "enwik8", "logs", "tiny", "incompressible", "media"]
 R = {}
 for l in open(B / "results/results.jsonl"):
     r = json.loads(l)
