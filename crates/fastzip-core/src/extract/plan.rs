@@ -12,7 +12,8 @@ use crate::{EntryKind, Error, Method, Warning};
 const FILES_WRITTEN_SIDE_BY_SIDE: usize = 16;
 const USEFUL_WRITERS_PER_FILE: usize = 6;
 const BATCH_LEN_BYTES: u64 = 512 << 10;
-const BATCH_MAX_ENTRIES: usize = 64;
+const BATCH_MAX_ENTRIES: usize = 8;
+const DISTANT_ARCHIVE_PARTS: usize = 16;
 const LONGEST_LINK_TARGET: u64 = 64 << 10;
 
 pub(super) struct SelectedFile<'a> {
@@ -197,7 +198,29 @@ impl Plan {
         }
         plan.add_batch(batch_start..files.len());
         plan.flush_side_by_side();
+        plan.keep_threads_in_distant_folders();
         plan
+    }
+
+    fn keep_threads_in_distant_folders(&mut self) {
+        let batches: Vec<Range<usize>> = self
+            .units
+            .iter()
+            .filter_map(|unit| match unit {
+                WorkUnit::Batch(files) => Some(files.clone()),
+                _ => None,
+            })
+            .collect();
+        let part_len = batches.len().div_ceil(DISTANT_ARCHIVE_PARTS).max(1);
+        let mut from_all_parts = (0..part_len)
+            .flat_map(|place_in_part| batches.iter().skip(place_in_part).step_by(part_len));
+        for unit in &mut self.units {
+            if let WorkUnit::Batch(files) = unit
+                && let Some(distant_files) = from_all_parts.next()
+            {
+                files.clone_from(distant_files);
+            }
+        }
     }
 
     pub(super) fn useful_writing_threads(&self) -> usize {
