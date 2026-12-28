@@ -64,6 +64,14 @@ impl<'a> Selection<'a> {
         Ok(selection)
     }
 
+    pub(super) fn without_files<'s>(&'s self, folders: &BTreeSet<&'s str>) -> Vec<&'s str> {
+        let mut with_files = BTreeSet::new();
+        for file in &self.files {
+            add_with_parents(file.path.parent(), &mut with_files);
+        }
+        folders.difference(&with_files).copied().collect()
+    }
+
     pub(super) fn folders(&self) -> Result<BTreeSet<&str>, Error> {
         let mut folders = BTreeSet::new();
         for directory in &self.directories {

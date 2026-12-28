@@ -46,7 +46,7 @@ impl UnfinishedFile {
         existing: ExistingFiles,
         entry: &Entry,
     ) -> Result<Option<Self>, Error> {
-        let state = match new_file_options(entry).open(&path) {
+        let state = match create_with_folder(&path, &new_file_options(entry)) {
             Ok(file) => Unfinished::New { file, path },
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => match existing {
                 ExistingFiles::Fail => return Err(Error::AlreadyExists(path)),
@@ -99,6 +99,16 @@ impl UnfinishedFile {
                 .during(Action::Create, &path)?;
         }
         Ok(())
+    }
+}
+
+fn create_with_folder(path: &Path, options: &OpenOptions) -> io::Result<File> {
+    match (options.open(path), path.parent()) {
+        (Err(error), Some(folder)) if error.kind() == io::ErrorKind::NotFound => {
+            fs::create_dir_all(folder)?;
+            options.open(path)
+        }
+        (result, _) => result,
     }
 }
 

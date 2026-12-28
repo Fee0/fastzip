@@ -472,9 +472,7 @@ impl ArchiveReader<'_> {
             &mut scratch.content,
         )
     }
-}
 
-impl ArchiveReader<'_> {
     pub fn read_to(&mut self, entry: &Entry, output: &mut impl Write) -> Result<(), Error> {
         entry.refuse_unsupported()?;
         let scratch = &mut **self.scratch;

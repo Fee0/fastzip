@@ -5,7 +5,6 @@ mod target;
 mod tests;
 mod worker;
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -121,13 +120,13 @@ impl<'h> Extractor<'h> {
         let selection = self.select(archive)?;
         let folders = selection.folders()?;
         fs::create_dir_all(root).during(Action::Create, root)?;
-        create_folders(root, &folders)?;
 
         let target = Target::Folder {
             root: root.to_path_buf(),
             existing: self.existing_files,
         };
         let mut summary = self.run(archive, &selection, &target)?;
+        create_folders(root, &selection.without_files(&folders))?;
         summary.warnings = selection.renamed(root);
         for link in &selection.symlinks {
             self.create_symlink(archive, link, root, &mut summary)?;
@@ -274,7 +273,7 @@ fn refuse_above(what: &'static str, actual: u64, limit: Option<u64>) -> Result<(
     }
 }
 
-fn create_folders(root: &Path, folders: &BTreeSet<&str>) -> Result<(), Error> {
+fn create_folders(root: &Path, folders: &[&str]) -> Result<(), Error> {
     for folder in folders {
         let path = root.join(folder);
         match fs::create_dir(&path) {
