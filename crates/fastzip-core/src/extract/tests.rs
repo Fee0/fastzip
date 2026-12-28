@@ -463,3 +463,56 @@ fn reading_piece_by_piece_notices_damage() {
         assert!(matches!(result, Err(Error::DamagedContent { .. })));
     }
 }
+
+#[test]
+fn folders_without_files_are_created_at_every_depth() {
+    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    for folder in ["alone/", "outer/inner/deepest/", "mixed/", "mixed/empty/"] {
+        writer.add_directory(folder, options).unwrap();
+    }
+    writer.start_file("mixed/file", options).unwrap();
+    let archive = Archive::from_bytes(writer.finish().unwrap().into_inner()).unwrap();
+    for thread_count in [1, 8] {
+        let folder = TempDir::new().unwrap();
+        let summary = Extractor::new()
+            .threads(threads(thread_count))
+            .extract(&archive, folder.path())
+            .unwrap();
+        for expected in ["alone", "outer/inner/deepest", "mixed/empty"] {
+            assert!(folder.path().join(expected).is_dir(), "{expected}");
+        }
+        assert!(folder.path().join("mixed/file").is_file());
+        assert_eq!(summary.directories, 6);
+    }
+}
+
+#[test]
+fn a_file_in_place_of_a_needed_folder_is_an_error_and_stays() {
+    let files = Files::from([("folder/file".to_owned(), b"new".to_vec())]);
+    let archive = Archive::from_bytes(packed_by_us(&files, Level::default())).unwrap();
+    let target = TempDir::new().unwrap();
+    fs::write(target.path().join("folder"), "mine").unwrap();
+    for existing in [
+        ExistingFiles::Fail,
+        ExistingFiles::Overwrite,
+        ExistingFiles::Skip,
+    ] {
+        let result = Extractor::new()
+            .existing_files(existing)
+            .extract(&archive, target.path());
+        assert!(matches!(result, Err(Error::Io { .. })), "{result:?}");
+        assert_eq!(fs::read(target.path().join("folder")).unwrap(), b"mine");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_holding_only_a_link_is_created() {
+    let bytes = archive_with_symlink("links/link", "../target", "target");
+    let folder = TempDir::new().unwrap();
+    Extractor::new()
+        .extract(&Archive::from_bytes(bytes).unwrap(), folder.path())
+        .unwrap();
+    assert!(folder.path().join("links/link").is_symlink());
+}

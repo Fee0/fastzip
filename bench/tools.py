@@ -34,7 +34,7 @@ for s in sys.argv[3].split(",") if len(sys.argv) > 3 else M:
     W.mkdir()
     mb, times, sizes = M[s]["bytes"] / 1e6, {}, {}
     for i in range(rounds):
-        order = random.sample(list(ZIP), len(ZIP))  # A fixed order favours whoever follows a multi-threaded program.
+        order = random.sample(list(ZIP), len(ZIP))  # With a fixed order, results depended on which program ran before.
         for t in order:
             z = W / f"{t}.zip"
             z.unlink(missing_ok=True)

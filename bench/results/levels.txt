@@ -1,0 +1,14 @@
+silesia   fastzip -l 1      1332 MB/s  36.39 %
+silesia   fastzip -l 7       771 MB/s  32.44 %
+silesia   fastzip -l 9       670 MB/s  32.25 %
+silesia   Zipflare 1        1453 MB/s  44.47 %
+silesia   Zipflare 6         646 MB/s  32.59 %
+silesia   Zipflare 9         304 MB/s  31.97 %
+silesia   7-Zip -mx1         183 MB/s  33.15 %
+source    fastzip -l 1       681 MB/s  32.73 %
+source    fastzip -l 7       510 MB/s  29.65 %
+source    fastzip -l 9       480 MB/s  29.50 %
+source    Zipflare 1          93 MB/s  40.66 %
+source    Zipflare 6          80 MB/s  29.93 %
+source    Zipflare 9          62 MB/s  29.82 %
+source    7-Zip -mx1         212 MB/s  30.83 %

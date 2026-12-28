@@ -105,10 +105,17 @@ impl UnfinishedFile {
 fn create_with_folder(path: &Path, options: &OpenOptions) -> io::Result<File> {
     match (options.open(path), path.parent()) {
         (Err(error), Some(folder)) if error.kind() == io::ErrorKind::NotFound => {
-            fs::create_dir_all(folder)?;
+            fs::create_dir_all(folder).map_err(not_a_folder_instead_of_already_exists)?;
             options.open(path)
         }
         (result, _) => result,
+    }
+}
+
+fn not_a_folder_instead_of_already_exists(error: io::Error) -> io::Error {
+    match error.kind() {
+        io::ErrorKind::AlreadyExists => io::ErrorKind::NotADirectory.into(),
+        _ => error,
     }
 }
 

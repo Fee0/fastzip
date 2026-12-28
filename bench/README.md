@@ -40,14 +40,19 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 ## Where fastzip stands (2026-12-28)
 
 - **Libraries, Windows:** ahead of the best rival in 53 of 56 cases of `compare.py`. Behind when unzipping many small files
-  to disk: `tiny` 0.75x on one thread and 0.96x on all, `source` 0.81x on one thread. The rivals ahead there
-  (`zip-codec`, `piz`) don't restore timestamps; that costs fastzip about 20% on `tiny`.
-- **Libraries, Linux, small files:** ahead for `tiny` (83 ms, `piz` 88) and `source` on one thread (315 ms, `zip-codec` 388),
-  just behind for `source` on all threads (94 ms, `ripzip` 88).
-- **Programs, Windows:** ahead of Zipflare and 7-Zip in all 21 cases of `tools.py`.
-- **pigz, Linux:** one 100 MB text file at 577 MB/s against 255 for `pigz -6`, output 0.4% larger.
-- **Size:** `tiny.zip` is 8% larger than the `zip` crate's, because each file carries an exact timestamp.
-  All other sets are equal or smaller.
+  to disk: `tiny` 0.75x on one thread and 0.96x on all, `source` 0.81x on one thread. On all threads the reason is
+  that the rivals don't restore timestamps, which costs fastzip about 25% there. On one thread that explains only part of it.
+- **Libraries, Linux, many small files (`results/linux.txt`):** ahead or even, except `source` on all threads
+  (93 ms, `ripzip` 87).
+- **Programs, Windows:** ahead of Zipflare and 7-Zip in all 21 cases of `tools.py`, at default level against `-mx1` for 7-Zip.
+  The lead over Zipflare for zipping `enwik8` and `logs` was confirmed with pauses between the runs.
+- **Other levels (`results/levels.txt`):** Zipflare's level 1 is 9% faster on `silesia`, but its output is 22% larger.
+  Its level 9 is 1% smaller there and takes twice as long. On `source`, fastzip is faster and smaller at every level.
+- **pigz, Linux:** one 100 MB text file at 567 MB/s against 265 for `pigz -6`, output 0.4% larger.
+- **Size against the `zip` crate:** 0.03% to 2% smaller, `media` equal, `tiny` 8% larger, because each file carries
+  an exact timestamp.
+- **Known weak spots:** zipping `incompressible` in memory is slower on all threads than on one (626 against 1,080 MB/s),
+  and Linux unzips `incompressible` and `media` about a quarter slower with 16 threads than with 6 to 8.
 
 ## Method
 
@@ -67,7 +72,7 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 
 `ldeflate`, `fastzip` and the `media` set were added on 2026-12-28, in one pass each, so `results/RESULTS.md`
 compares runs from different times. Where that matters, trust `results/compare.jsonl`.
-Take turns in random order when comparing programs: in a fixed order, whoever follows a multi-threaded program differs.
+Programs take turns in random order, because with a fixed order some results depended on which program ran before.
 The experiments that prepare fastzip are in [spikes/](spikes/README.md).
 
 ## zlib-ng on Windows

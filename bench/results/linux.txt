@@ -1,0 +1,35 @@
+one 100 MB text file
+pigz -6                265 MB/s  36562892 bytes
+pigz -9                228 MB/s  36489593 bytes
+fastzip -l 7           567 MB/s  36718848 bytes
+fastzip -l 9           530 MB/s  36610744 bytes
+enwik8 zip     580 MB/s  unzip -t2    1711 MB/s  unzip -t4    2150 MB/s  unzip -t6    2676 MB/s  unzip -t8    2904 MB/s  unzip -t16    2702 MB/s
+silesia zip     774 MB/s  unzip -t2    1884 MB/s  unzip -t4    2690 MB/s  unzip -t6    3470 MB/s  unzip -t8    4303 MB/s  unzip -t16    4782 MB/s
+source zip     671 MB/s  unzip -t2     511 MB/s  unzip -t4     644 MB/s  unzip -t6     760 MB/s  unzip -t8     828 MB/s  unzip -t16    1013 MB/s
+logs zip     867 MB/s  unzip -t2    2782 MB/s  unzip -t4    3267 MB/s  unzip -t6    3571 MB/s  unzip -t8    3547 MB/s  unzip -t16    3198 MB/s
+tiny zip      42 MB/s  unzip -t2      17 MB/s  unzip -t4      19 MB/s  unzip -t6      23 MB/s  unzip -t8      24 MB/s  unzip -t16      22 MB/s
+incompressible zip     638 MB/s  unzip -t2    3663 MB/s  unzip -t4    4065 MB/s  unzip -t6    4217 MB/s  unzip -t8    3932 MB/s  unzip -t16    3120 MB/s
+media zip     656 MB/s  unzip -t2    1864 MB/s  unzip -t4    2188 MB/s  unzip -t6    2625 MB/s  unzip -t8    2900 MB/s  unzip -t16    2280 MB/s
+libraries, many small files
+tiny    one  fastzip[1 thread]      median   194.7 ms  best   184.1
+tiny    one  zip-codec              median   194.9 ms  best   166.4
+tiny    one  eazip                  median   304.4 ms  best   291.2
+tiny    one  ripunzip[single]       median   327.8 ms  best   300.7
+tiny    one  zip                    median   659.2 ms  best   607.8
+tiny    all  fastzip                median    82.2 ms  best    68.4
+tiny    all  piz+rayon              median    88.7 ms  best    80.6
+tiny    all  eazip+parallel         median    93.5 ms  best    75.0
+tiny    all  ripzip                 median    97.1 ms  best    90.0
+tiny    all  ripunzip               median   201.7 ms  best   190.5
+tiny    all  zip+rayon              median   284.2 ms  best   272.7
+source  one  fastzip[1 thread]      median   316.8 ms  best   308.8
+source  one  zip-codec              median   374.7 ms  best   346.7
+source  one  ripunzip[single]       median   542.8 ms  best   524.0
+source  one  eazip                  median   553.9 ms  best   539.1
+source  one  zip                    median   906.0 ms  best   841.4
+source  all  ripzip                 median    87.2 ms  best    73.7
+source  all  fastzip                median    93.1 ms  best    77.2
+source  all  piz+rayon              median   102.3 ms  best    87.8
+source  all  eazip+parallel         median   108.6 ms  best    93.6
+source  all  ripunzip               median   274.3 ms  best   248.2
+source  all  zip+rayon              median   353.4 ms  best   333.0
