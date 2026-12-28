@@ -1,0 +1,5 @@
+   Compiling libz-ng-sys v1.1.33
+   Compiling flate2 v1.2.0
+   Compiling zip v9.10.1
+   Compiling bench-zip-zlibng v0.0.0 (D:\code\ripzip\bench\adapters\zip-zlibng)
+    Finished `release` profile [optimized] target(s) in 29.49s

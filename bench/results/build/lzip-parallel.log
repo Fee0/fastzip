@@ -1,0 +1,25 @@
+    Updating crates.io index
+     Locking 25 packages to highest compatible versions
+ Downloading crates ...
+  Downloaded znippy-zip-core v0.1.3
+  Downloaded linflate v0.1.21
+  Downloaded lzip-parallel v0.2.17
+  Downloaded rotaryengine v0.2.5
+   Compiling futures-sink v0.3.34
+   Compiling futures-core v0.3.34
+   Compiling futures-io v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling slab v0.4.12
+   Compiling anyhow v1.0.105
+   Compiling linflate v0.1.21
+   Compiling syn v3.0.11
+   Compiling futures-channel v0.3.34
+   Compiling futures-macro v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling rotaryengine v0.2.5
+   Compiling znippy-zip-core v0.1.3
+   Compiling lzip-parallel v0.2.17
+   Compiling bench-lzip-parallel v0.0.0 (D:\code\ripzip\bench\adapters\lzip-parallel)
+    Finished `release` profile [optimized] target(s) in 17.27s

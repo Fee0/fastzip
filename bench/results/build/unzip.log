@@ -1,0 +1,22 @@
+    Updating crates.io index
+     Locking 24 packages to highest compatible versions
+      Adding wasi v0.10.0+wasi-snapshot-preview1 (available: v0.10.2+wasi-snapshot-preview1)
+ Downloading crates ...
+  Downloaded unzip v0.1.0
+  Downloaded bzip2 v0.3.3
+  Downloaded msdos_time v0.1.6
+  Downloaded podio v0.1.7
+  Downloaded zip v0.2.9
+  Downloaded time v0.1.45
+  Downloaded transformation-pipeline v0.1.0
+   Compiling winapi v0.3.9
+   Compiling podio v0.1.7
+   Compiling transformation-pipeline v0.1.0
+   Compiling bzip2-sys v0.1.13+1.0.8
+   Compiling time v0.1.45
+   Compiling msdos_time v0.1.6
+   Compiling bzip2 v0.3.3
+   Compiling zip v0.2.9
+   Compiling unzip v0.1.0
+   Compiling bench-unzip v0.0.0 (D:\code\ripzip\bench\adapters\unzip)
+    Finished `release` profile [optimized] target(s) in 11.09s

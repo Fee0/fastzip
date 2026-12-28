@@ -1,0 +1,8 @@
+[package]
+name = "bench-oxiarc-archive"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+oxiarc-archive = "=0.4.2"
+[workspace]

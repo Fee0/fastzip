@@ -1,0 +1,18 @@
+    Updating crates.io index
+     Locking 21 packages to highest compatible versions
+ Downloading crates ...
+  Downloaded consus-compression v0.5.0
+  Downloaded consus-zip v0.5.0
+  Downloaded consus-core v0.5.1
+   Compiling zerocopy v0.8.66
+   Compiling smallvec v1.16.7
+   Compiling thiserror v2.0.24
+   Compiling byteorder v1.5.1
+   Compiling syn v2.0.119
+   Compiling flate2 v1.2.0
+   Compiling zerocopy-derive v0.8.66
+   Compiling consus-core v0.5.1
+   Compiling consus-compression v0.5.0
+   Compiling consus-zip v0.5.0
+   Compiling bench-consus-zip v0.0.0 (D:\code\ripzip\bench\adapters\consus-zip)
+    Finished `release` profile [optimized] target(s) in 14.76s

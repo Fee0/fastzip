@@ -1,0 +1,8 @@
+[package]
+name = "bench-ldeflate"
+version = "0.0.0"
+edition = "2024"
+[dependencies]
+harness = { path = "../../harness" }
+ldeflate = "=0.1.5"
+[workspace]

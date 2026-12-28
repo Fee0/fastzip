@@ -1,0 +1,13 @@
+                                       7-Zip        Info-ZIP     Windows tar  Explorer (COM)            .NET          Python        Zipflare
+joined blocks                             ok              ok              ok              ok              ok              ok              ok
+joined, 32K history                       ok              ok              ok              ok              ok              ok              ok
+exact block multiple                      ok              ok              ok              ok              ok              ok              ok
+stored block mid-stream                   ok              ok              ok              ok              ok              ok              ok
+stored block at the end                   ok              ok              ok              ok              ok              ok              ok
+Store entry + empty files                 ok              ok              ok              ok              ok              ok              ok
+index before directory                    ok              ok              ok              ok              ok              ok              ok
+index in extra field                      ok              ok              ok              ok              ok              ok              ok
+Zip64 + index                             ok              ok              ok              ok              ok              ok              ok
+data descriptor                           ok              ok              ok              ok              ok              ok              ok
+entries out of order                      ok              ok              ok              ok              ok              ok              ok
+

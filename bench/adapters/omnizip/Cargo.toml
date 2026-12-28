@@ -1,0 +1,8 @@
+[package]
+name = "bench-omnizip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+omnizip = { version = "=0.21.146", default-features = false, features = ["zip"] }
+[workspace]

@@ -1,0 +1,8 @@
+[package]
+name = "bench-zip-forensic-core"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+zip-forensic-core = "=0.2.3"
+[workspace]

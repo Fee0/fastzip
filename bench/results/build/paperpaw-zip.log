@@ -1,0 +1,12 @@
+    Updating crates.io index
+     Locking 8 packages to highest compatible versions
+ Downloading crates ...
+  Downloaded paperpaw-sort v0.6.0-beta.4
+  Downloaded paperpaw-platform v0.6.0-beta.4
+  Downloaded paperpaw-zip v0.6.0-beta.4
+   Compiling paperpaw-sort v0.6.0-beta.4
+   Compiling paperpaw-platform v0.6.0-beta.4
+   Compiling miniz_oxide v0.9.1
+   Compiling paperpaw-zip v0.6.0-beta.4
+   Compiling bench-paperpaw-zip v0.0.0 (D:\code\ripzip\bench\adapters\paperpaw-zip)
+    Finished `release` profile [optimized] target(s) in 4.32s

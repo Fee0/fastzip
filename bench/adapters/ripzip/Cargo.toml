@@ -1,0 +1,8 @@
+[package]
+name = "bench-ripzip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+ripzip = "=0.1.0"
+[workspace]

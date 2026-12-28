@@ -1,0 +1,40 @@
+silesia         zflate 5:  1043 MB/s (quartiles 969-1129)  32.738%  +0.71% vs whole-file zlib-rs 6
+silesia         zflate 6:   775 MB/s (quartiles 758-810)  31.926%  -1.79% vs whole-file zlib-rs 6
+silesia        sirocco 6:   845 MB/s (quartiles 752-865)  32.564%  +0.17% vs whole-file zlib-rs 6
+silesia        sirocco 7:   820 MB/s (quartiles 736-840)  32.443%  -0.20% vs whole-file zlib-rs 6
+silesia  deflate-turbo 6:   718 MB/s (quartiles 661-760)  31.912%  -1.83% vs whole-file zlib-rs 6
+silesia       zenflate 6:   662 MB/s (quartiles 641-729)  31.927%  -1.79% vs whole-file zlib-rs 6
+silesia  libdeflate_nrp 6:   424 MB/s (quartiles 385-447)  31.926%  -1.79% vs whole-file zlib-rs 6
+silesia        zlib-rs 6:   650 MB/s (quartiles 634-658)  32.589%  +0.25% vs whole-file zlib-rs 6
+silesia   C libdeflate 5:   897 MB/s (quartiles 844-935)  32.235%  -0.84% vs whole-file zlib-rs 6
+silesia   C libdeflate 6:   829 MB/s (quartiles 795-850)  31.926%  -1.79% vs whole-file zlib-rs 6
+enwik8          zflate 5:   811 MB/s (quartiles 750-859)  37.006%  +0.35% vs whole-file zlib-rs 6
+enwik8          zflate 6:   573 MB/s (quartiles 549-619)  36.682%  -0.53% vs whole-file zlib-rs 6
+enwik8         sirocco 6:   622 MB/s (quartiles 565-637)  36.815%  -0.17% vs whole-file zlib-rs 6
+enwik8         sirocco 7:   564 MB/s (quartiles 538-587)  36.718%  -0.43% vs whole-file zlib-rs 6
+enwik8   deflate-turbo 6:   544 MB/s (quartiles 518-586)  36.671%  -0.56% vs whole-file zlib-rs 6
+enwik8        zenflate 6:   504 MB/s (quartiles 483-530)  36.682%  -0.53% vs whole-file zlib-rs 6
+enwik8   libdeflate_nrp 6:   319 MB/s (quartiles 300-340)  36.681%  -0.53% vs whole-file zlib-rs 6
+enwik8         zlib-rs 6:   523 MB/s (quartiles 476-541)  36.978%  +0.27% vs whole-file zlib-rs 6
+enwik8    C libdeflate 5:   690 MB/s (quartiles 668-737)  36.867%  -0.03% vs whole-file zlib-rs 6
+enwik8    C libdeflate 6:   668 MB/s (quartiles 622-685)  36.681%  -0.53% vs whole-file zlib-rs 6
+source          zflate 5:   833 MB/s (quartiles 768-894)  29.102%  +0.06% vs whole-file zlib-rs 6
+source          zflate 6:   622 MB/s (quartiles 584-659)  28.736%  -1.20% vs whole-file zlib-rs 6
+source         sirocco 6:   810 MB/s (quartiles 750-874)  28.955%  -0.45% vs whole-file zlib-rs 6
+source         sirocco 7:   772 MB/s (quartiles 741-805)  28.861%  -0.77% vs whole-file zlib-rs 6
+source   deflate-turbo 6:   631 MB/s (quartiles 628-707)  28.733%  -1.22% vs whole-file zlib-rs 6
+source        zenflate 6:   685 MB/s (quartiles 615-749)  28.752%  -1.15% vs whole-file zlib-rs 6
+source   libdeflate_nrp 6:   384 MB/s (quartiles 363-394)  28.752%  -1.15% vs whole-file zlib-rs 6
+source         zlib-rs 6:   577 MB/s (quartiles 553-605)  29.090%  +0.01% vs whole-file zlib-rs 6
+source    C libdeflate 5:   794 MB/s (quartiles 767-844)  28.988%  -0.34% vs whole-file zlib-rs 6
+source    C libdeflate 6:   767 MB/s (quartiles 706-793)  28.752%  -1.15% vs whole-file zlib-rs 6
+logs            zflate 5:  1316 MB/s (quartiles 1288-1362)  13.798%  +4.49% vs whole-file zlib-rs 6
+logs            zflate 6:   841 MB/s (quartiles 784-858)  12.511%  -5.26% vs whole-file zlib-rs 6
+logs           sirocco 6:  1084 MB/s (quartiles 1068-1104)  13.349%  +1.08% vs whole-file zlib-rs 6
+logs           sirocco 7:   995 MB/s (quartiles 945-1005)  12.926%  -2.12% vs whole-file zlib-rs 6
+logs     deflate-turbo 6:   870 MB/s (quartiles 799-916)  12.403%  -6.08% vs whole-file zlib-rs 6
+logs          zenflate 6:   843 MB/s (quartiles 807-882)  12.511%  -5.26% vs whole-file zlib-rs 6
+logs     libdeflate_nrp 6:   506 MB/s (quartiles 484-537)  12.511%  -5.26% vs whole-file zlib-rs 6
+logs           zlib-rs 6:   718 MB/s (quartiles 706-738)  13.240%  +0.26% vs whole-file zlib-rs 6
+logs      C libdeflate 5:  1104 MB/s (quartiles 1049-1149)  13.468%  +1.99% vs whole-file zlib-rs 6
+logs      C libdeflate 6:   903 MB/s (quartiles 870-926)  12.511%  -5.26% vs whole-file zlib-rs 6

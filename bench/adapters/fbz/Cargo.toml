@@ -1,0 +1,8 @@
+[package]
+name = "bench-fbz"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+fbz = { version = "=0.1.23", default-features = false }
+[workspace]

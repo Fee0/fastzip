@@ -1,0 +1,60 @@
+silesia        zlib-rs        history     0: 12 files, 0 bad
+silesia        zlib-rs        history 32768: 12 files, 0 bad
+silesia        sirocco        history     0: 12 files, 0 bad
+silesia        deflate-turbo  history     0: 12 files, 0 bad
+silesia        zenflate       history     0: 12 files, 0 bad
+silesia        zenflate       history 32768: 12 files, 0 bad
+silesia        ldeflate       history     0: 12 files, 0 bad
+silesia        ldeflate       history 32768: 12 files, 0 bad
+silesia        zflate         history     0: 12 files, 0 bad
+silesia        C zlib-ng      history     0: 12 files, 0 bad
+enwik8         zlib-rs        history     0: 1 files, 0 bad
+enwik8         zlib-rs        history 32768: 1 files, 0 bad
+enwik8         sirocco        history     0: 1 files, 0 bad
+enwik8         deflate-turbo  history     0: 1 files, 0 bad
+enwik8         zenflate       history     0: 1 files, 0 bad
+enwik8         zenflate       history 32768: 1 files, 0 bad
+enwik8         ldeflate       history     0: 1 files, 0 bad
+enwik8         ldeflate       history 32768: 1 files, 0 bad
+enwik8         zflate         history     0: 1 files, 0 bad
+enwik8         C zlib-ng      history     0: 1 files, 0 bad
+source         zlib-rs        history     0: 4768 files, 0 bad
+source         zlib-rs        history 32768: 4768 files, 0 bad
+source         sirocco        history     0: 4768 files, 0 bad
+source         deflate-turbo  history     0: 4768 files, 0 bad
+source         zenflate       history     0: 4768 files, 0 bad
+source         zenflate       history 32768: 4768 files, 0 bad
+source         ldeflate       history     0: 4768 files, 0 bad
+source         ldeflate       history 32768: 4768 files, 0 bad
+source         zflate         history     0: 4768 files, 0 bad
+source         C zlib-ng      history     0: 4768 files, 0 bad
+logs           zlib-rs        history     0: 4 files, 0 bad
+logs           zlib-rs        history 32768: 4 files, 0 bad
+logs           sirocco        history     0: 4 files, 0 bad
+logs           deflate-turbo  history     0: 4 files, 0 bad
+logs           zenflate       history     0: 4 files, 0 bad
+logs           zenflate       history 32768: 4 files, 0 bad
+logs           ldeflate       history     0: 4 files, 0 bad
+logs           ldeflate       history 32768: 4 files, 0 bad
+logs           zflate         history     0: 4 files, 0 bad
+logs           C zlib-ng      history     0: 4 files, 0 bad
+tiny           zlib-rs        history     0: 8000 files, 0 bad
+tiny           zlib-rs        history 32768: 8000 files, 0 bad
+tiny           sirocco        history     0: 8000 files, 0 bad
+tiny           deflate-turbo  history     0: 8000 files, 0 bad
+tiny           zenflate       history     0: 8000 files, 0 bad
+tiny           zenflate       history 32768: 8000 files, 0 bad
+tiny           ldeflate       history     0: 8000 files, 0 bad
+tiny           ldeflate       history 32768: 8000 files, 0 bad
+tiny           zflate         history     0: 8000 files, 0 bad
+tiny           C zlib-ng      history     0: 8000 files, 0 bad
+incompressible zlib-rs        history     0: 10 files, 0 bad
+incompressible zlib-rs        history 32768: 10 files, 0 bad
+incompressible sirocco        history     0: 10 files, 0 bad
+incompressible deflate-turbo  history     0: 10 files, 0 bad
+incompressible zenflate       history     0: 10 files, 0 bad
+incompressible zenflate       history 32768: 10 files, 0 bad
+incompressible ldeflate       history     0: 10 files, 0 bad
+incompressible ldeflate       history 32768: 10 files, 0 bad
+incompressible zflate         history     0: 10 files, 0 bad
+incompressible C zlib-ng      history     0: 10 files, 0 bad

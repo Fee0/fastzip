@@ -1,0 +1,12 @@
+real names:
+10587 (delete 0.2s)  4297 (delete 3.0s)  1307 (delete 0.2s)  9753 (delete 0.2s)  9803 (delete 1.2s)  2030 (delete 2.6s)  
+neutral names, same bytes:
+1377 (delete 4.3s)  988 (delete 0.2s)  9892 (delete 0.2s)  9189 (delete 1.0s)  2201 (delete 4.7s)  2028 (delete 1.6s)  
+real names:
+2059 (delete 2.2s)  2025 (delete 4.9s)  1563 (delete 3.0s)  2873 (delete 0.2s)  9589 (delete 0.2s)  9505 (delete 0.2s)  
+neutral names, same bytes:
+2030 (delete 3.8s)  2168 (delete 5.2s)  2142 (delete 1.6s)  2132 (delete 2.9s)  1130 (delete 0.2s)  9231 (delete 0.3s)  
+real names:
+9182 (delete 1.5s)  1953 (delete 2.0s)  1434 (delete 6.3s)  1346 (delete 0.2s)  4090 (delete 1.8s)  2070 (delete 5.4s)  
+neutral names, same bytes:
+4832 (delete 0.2s)  9194 (delete 1.5s)  2359 (delete 4.6s)  1510 (delete 3.9s)  5391 (delete 0.2s)  9958 (delete 0.2s)  

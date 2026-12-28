@@ -1,0 +1,14 @@
+    Updating crates.io index
+     Locking 46 packages to highest compatible versions
+ Downloading crates ...
+  Downloaded s-zip v0.15.0
+   Compiling windows-sys v0.61.2
+   Compiling tokio-macros v2.7.2
+   Compiling compression-codecs v0.4.50
+   Compiling mio v1.2.6
+   Compiling socket2 v0.6.7
+   Compiling tokio v1.55.1
+   Compiling async-compression v0.4.55
+   Compiling s-zip v0.15.0
+   Compiling bench-s-zip v0.0.0 (D:\code\ripzip\bench\adapters\s-zip)
+    Finished `release` profile [optimized] target(s) in 16.00s

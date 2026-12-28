@@ -1,0 +1,30 @@
+    Updating crates.io index
+     Locking 28 packages to highest compatible versions
+ Downloading crates ...
+  Downloaded async-compression v0.4.55
+  Downloaded compression-codecs v0.4.50
+  Downloaded futures-lite v2.7.0
+  Downloaded adler32furious v0.1.2
+  Downloaded sirocco v0.4.3
+  Downloaded astral_async_zip v0.0.24
+   Compiling simd-adler32 v0.3.10
+   Compiling adler2 v2.0.1
+   Compiling pin-project-lite v0.2.19
+   Compiling compression-core v0.4.34
+   Compiling futures-io v0.3.34
+   Compiling fastrand v2.5.0
+   Compiling futures-core v0.3.34
+   Compiling parking v2.2.1
+   Compiling syn v3.0.11
+   Compiling miniz_oxide v0.9.1
+   Compiling futures-lite v2.7.0
+   Compiling flate2 v1.2.0
+   Compiling compression-codecs v0.4.50
+   Compiling async-compression v0.4.55
+   Compiling pin-project-internal v1.2.0
+   Compiling thiserror-impl v2.0.24
+   Compiling pin-project v1.2.0
+   Compiling thiserror v2.0.24
+   Compiling astral_async_zip v0.0.24
+   Compiling bench-astral_async_zip v0.0.0 (D:\code\ripzip\bench\adapters\astral_async_zip)
+    Finished `release` profile [optimized] target(s) in 9.36s

@@ -1,0 +1,8 @@
+[package]
+name = "bench-eazip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+eazip = { version = "=0.2.8", features = ["parallel"] }
+[workspace]

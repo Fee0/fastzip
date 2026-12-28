@@ -1,0 +1,94 @@
+diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/zflate-1.2.0/src/deflate/bitstream.rs spikes/vendor/zflate/src/deflate/bitstream.rs
+--- src/deflate/bitstream.rs	2006-07-24 03:21:28.000000000 +0200
++++ src/deflate/bitstream.rs	2026-12-28 00:14:39.135000600 +0100
+@@ -13,6 +13,7 @@
+     /// Bits in `bitbuf`: at most 7 after a flush, and at most 63 ever.
+     bitcount: u32,
+     overflow: bool,
++    joinable: bool,
+ }
+ 
+ impl<'a> BitWriter<'a> {
+@@ -24,9 +25,19 @@
+             bitbuf: 0,
+             bitcount: 0,
+             overflow: false,
++            joinable: false,
+         }
+     }
+ 
++    /// fastzip patch: leaves the stream open, ending on a byte boundary with an empty stored
++    /// block (zlib's `Z_FULL_FLUSH`), so that another stream can follow.
++    pub(super) fn joinable(out: &'a mut [u8], joinable: bool) -> Self {
++        Self { joinable, ..Self::new(out) }
++    }
++    pub(super) fn is_joinable(&self) -> bool {
++        self.joinable
++    }
++
+     /// Adds the low `n` bits of `bits`, whose other bits are 0. The caller flushes often
+     /// enough that the buffer never holds more than 63 bits.
+     #[inline(always)]
+@@ -152,7 +163,10 @@
+ 
+     /// Writes the last partial byte, and returns the length written, or `None` if the output
+     /// was too small.
+-    pub(super) fn finish(self) -> Option<usize> {
++    pub(super) fn finish(mut self) -> Option<usize> {
++        if self.joinable {
++            self.write_stored(false, &[]);
++        }
+         debug_assert!(self.bitcount <= 7);
+         let (pos, _, _, fits) = flush_slow(
+             self.out,
+diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/zflate-1.2.0/src/deflate/block.rs spikes/vendor/zflate/src/deflate/block.rs
+--- src/deflate/block.rs	2006-07-24 03:21:28.000000000 +0200
++++ src/deflate/block.rs	2026-12-28 00:14:39.136001100 +0100
+@@ -346,6 +346,7 @@
+         (dynamic, fixed, stored): (u32, u32, u32),
+     ) {
+         debug_assert!(w.bitcount() <= 7 && !w.overflowed());
++        let is_final = is_final && !w.is_joinable();
+         let best = dynamic.min(fixed).min(stored);
+         // Knowing the block's size, check once that it fits.
+         if (w.bitcount() as usize + best as usize).div_ceil(8) > w.room() {
+diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/zflate-1.2.0/src/deflate.rs spikes/vendor/zflate/src/deflate.rs
+--- src/deflate.rs	2006-07-24 03:21:28.000000000 +0200
++++ src/deflate.rs	2026-12-28 00:14:39.137002100 +0100
+@@ -209,10 +209,15 @@
+     /// Compresses `data` into `out` as raw DEFLATE, returning the length written, or `None`
+     /// if it does not fit.
+     pub(crate) fn compress(&mut self, data: &[u8], out: &mut [u8]) -> Option<usize> {
+-        if data.len() <= self.max_passthrough_size {
++        self.compress_ending(data, out, false)
++    }
++
++    /// fastzip patch: as [`compress`](Self::compress), but can leave the stream open.
++    pub(crate) fn compress_ending(&mut self, data: &[u8], out: &mut [u8], joinable: bool) -> Option<usize> {
++        if data.len() <= self.max_passthrough_size && !joinable {
+             return compress_stored(data, out);
+         }
+-        let mut w = BitWriter::new(out);
++        let mut w = BitWriter::joinable(out, joinable);
+         let (ctx, params) = (&mut self.ctx, self.params);
+         #[cfg(target_arch = "x86_64")]
+         if let Some(searched) = &mut self.searched
+diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/zflate-1.2.0/src/lib.rs spikes/vendor/zflate/src/lib.rs
+--- src/lib.rs	2006-07-24 03:21:28.000000000 +0200
++++ src/lib.rs	2026-12-28 00:14:39.149845800 +0100
+@@ -526,6 +526,15 @@
+         self.level
+     }
+ 
++    /// fastzip patch: compresses `data` as a piece of a raw DEFLATE stream that others follow:
++    /// no final block, and an empty stored block at the end, on a byte boundary. Pieces refer
++    /// only to themselves. `out` needs 5 bytes more than [`deflate_compress_bound`].
++    pub fn deflate_compress_piece(&mut self, data: &[u8], out: &mut [u8]) -> Result<usize, CompressionError> {
++        self.deflater
++            .compress_ending(data, out, true)
++            .ok_or(CompressionError::InsufficientSpace)
++    }
++
+     /// Compresses `data` into `out` as raw DEFLATE, returning the length written.
+     ///
+     /// # Errors

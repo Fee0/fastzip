@@ -1,0 +1,8 @@
+[package]
+name = "bench-rc-zip-sync"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+rc-zip-sync = "=4.4.2"
+[workspace]

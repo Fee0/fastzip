@@ -1,0 +1,9 @@
+[package]
+name = "bench-rc-zip-tokio"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+rc-zip-tokio = "=4.3.1"
+tokio = { version = "1", features = ["rt", "io-util"] }
+[workspace]

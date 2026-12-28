@@ -1,0 +1,9 @@
+[package]
+name = "bench-zip-codec"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+zip-codec = "=0.0.22"
+tokio = { version = "1", features = ["full"] }
+[workspace]

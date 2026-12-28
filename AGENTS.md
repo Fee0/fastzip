@@ -1,0 +1,42 @@
+# fastzip
+
+A parallel ZIP library and command-line tool in pure Rust. Goal: the fastest on any mix of files.
+
+## Code style
+
+- Write no code comments, including doc comments. The only exception is a `// SAFETY:` comment on each `unsafe` block, saying why it is sound. Otherwise make the code say it:
+  - Name things after what they mean: `compressed_len`, not `n`.
+  - Move a step that needs explaining into a function whose name explains it.
+  - Give magic numbers a named constant, with the unit in the name: `BLOCK_SIZE_BYTES`.
+  - Use types to state rules: enums instead of flags, newtypes instead of bare integers that can be mixed up.
+  - Put the reason for a surprising choice in a test name or the commit message.
+- When you touch code that has a comment, make the code clear enough to delete it.
+- `bench/` is exempt from these comment rules.
+
+## Core / CLI split
+
+- `crates/fastzip-core` is the library: ZIP format, compression, scheduling and file I/O.
+  - It never prints, parses arguments, reads environment variables or exits the process.
+  - It returns typed errors, and reports progress and accepts cancellation through its API.
+- `crates/fastzip-cli` is a thin binary: arguments, output, progress display, Ctrl+C and exit codes.
+  - It contains no ZIP or compression logic. If another program could use it, it belongs in the core.
+- The CLI depends on the core, never the other way round.
+
+## Dependencies
+
+- Everything we ship is pure Rust: no C code, including through dependencies.
+- C libraries are allowed only in `bench/`, as references.
+
+## Before every commit
+
+Run these from the repository root. All must pass:
+
+```
+cargo fmt --all --check
+cargo check --workspace --all-targets
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+- If one fails, fix the cause. Don't commit, skip or ignore a test, or silence a warning to get past it.
+- `bench/` is not part of the workspace: its adapters are separate packages, so that their dependencies don't mix.

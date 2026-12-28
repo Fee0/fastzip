@@ -1,0 +1,12 @@
+cut to 256 B:
+10507 (delete 0.2s)  8465 (delete 0.2s)  10469 (delete 0.2s)  9809 (delete 0.2s)  9851 (delete 0.7s)  11496 (delete 0.3s)  
+full size:
+9109 (delete 0.2s)  4055 (delete 2.2s)  3416 (delete 0.2s)  8854 (delete 5.6s)  1856 (delete 2.3s)  2271 (delete 6.3s)  
+cut to 256 B:
+11090 (delete 0.2s)  11470 (delete 0.2s)  11286 (delete 0.2s)  6603 (delete 0.2s)  11172 (delete 0.3s)  8633 (delete 0.2s)  
+full size:
+8307 (delete 0.2s)  10191 (delete 0.2s)  4953 (delete 3.1s)  2220 (delete 3.5s)  1217 (delete 4.0s)  7262 (delete 0.2s)  
+cut to 256 B:
+2278 (delete 3.6s)  10711 (delete 0.2s)  10811 (delete 0.2s)  10507 (delete 0.2s)  6722 (delete 0.2s)  10097 (delete 0.2s)  
+full size:
+5948 (delete 0.2s)  9874 (delete 0.2s)  5404 (delete 2.1s)  1316 (delete 2.5s)  1430 (delete 4.7s)  2152 (delete 0.2s)  

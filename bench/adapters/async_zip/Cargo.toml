@@ -1,0 +1,9 @@
+[package]
+name = "bench-async_zip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+async_zip = { package = "async_zip", version = "=0.0.19", features = ["deflate"] }
+futures-lite = "2"
+[workspace]

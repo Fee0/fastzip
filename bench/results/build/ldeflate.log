@@ -1,0 +1,5 @@
+    Updating crates.io index
+     Locking 24 packages to highest Rust 1.99.0 compatible versions
+   Compiling ldeflate v0.1.5
+   Compiling bench-ldeflate v0.0.0 (D:\code\ripzip\bench\adapters\ldeflate)
+    Finished `release` profile [optimized] target(s) in 2.71s

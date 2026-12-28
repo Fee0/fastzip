@@ -1,0 +1,21 @@
+tiny: 8000 files, 100 directories, 2108182 bytes
+std, dirs once                1 threads    4663 files/s  (range 3583-5138)
+std, dirs once                2 threads    7326 files/s  (range 4807-8229)
+std, dirs once                4 threads    9410 files/s  (range 6054-10958)
+std, dirs once                8 threads    7785 files/s  (range 6532-11466)
+std, dirs once               16 threads    9934 files/s  (range 7570-12805)
+std, dirs once               32 threads   10636 files/s  (range 8480-11805)
+create_dir_all per file      16 threads    9304 files/s  (range 7900-10197)
+one directory per thread     16 threads    8659 files/s  (range 6061-11955)
+one directory per thread      8 threads   11435 files/s  (range 5315-11980)
+no sharing                   16 threads   10674 files/s  (range 6742-12018)
+NtCreateFile by dir handle    1 threads    4681 files/s  (range 3617-5393)
+NtCreateFile by dir handle    8 threads   11690 files/s  (range 7950-12219)
+NtCreateFile by dir handle   16 threads    8246 files/s  (range 5992-11878)
+NtCreateFile + mtime         16 threads    9586 files/s  (range 7322-10319)
++ set mtime                  16 threads    9034 files/s  (range 7581-10043)
++ set_len first              16 threads    7410 files/s  (range 6419-10147)
+temp file + rename           16 threads    5482 files/s  (range 4126-5864)
+close on other threads       16 threads    9317 files/s  (range 8449-12964)
+ 1 threads, mean per file: create 123 us, write 48 us, close 44 us
+16 threads, mean per file: create 546 us, write 339 us, close 366 us

@@ -1,0 +1,15 @@
+    Updating crates.io index
+     Locking 56 packages to highest compatible versions
+ Downloading crates ...
+  Downloaded unicode-casefold v0.2.0
+  Downloaded glob-match v0.2.1
+  Downloaded path_jail v0.5.1
+  Downloaded safe_unzip v0.2.0
+   Compiling unicode-casefold v0.2.0
+   Compiling path_jail v0.5.1
+   Compiling glob-match v0.2.1
+   Compiling unicode-normalization v0.1.26
+   Compiling zip v9.10.1
+   Compiling safe_unzip v0.2.0
+   Compiling bench-safe_unzip v0.0.0 (D:\code\ripzip\bench\adapters\safe_unzip)
+    Finished `release` profile [optimized] target(s) in 7.13s

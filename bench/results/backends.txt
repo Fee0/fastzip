@@ -1,0 +1,35 @@
+apk-info-zip: flate2 v1.2.0;zlib-rs v0.6.10;
+arcforge-zip: flate2 v1.2.0;zlib-rs v0.6.10;zopfli v0.8.4;
+astral_async_zip: async-compression v0.4.55;flate2 v1.2.0;miniz_oxide v0.9.1;
+async_zip: async-compression v0.4.55;flate2 v1.2.0;miniz_oxide v0.9.1;
+async-deflate-zip: flate2 v1.2.0;miniz_oxide v0.9.1;
+consus-zip: flate2 v1.2.0;miniz_oxide v0.9.1;
+eazip: flate2 v1.2.0;miniz_oxide v0.9.1;
+exarch-core: flate2 v1.2.0;miniz_oxide v0.9.1;zlib-rs v0.6.10;zopfli v0.8.4;
+fbz: 
+lo_zip: 
+lzip-parallel: 
+mtzip: flate2 v1.2.0;miniz_oxide v0.9.1;
+munzip: inflate v0.4.5;
+omnizip: 
+oxiarc-archive: oxiarc-deflate v0.4.2;
+paperpaw-zip: miniz_oxide v0.9.1;
+piz: flate2 v1.2.0;miniz_oxide v0.9.1;
+rawzip: flate2 v1.2.0;libdeflater v1.27.1;libdeflate-sys v1.27.1;miniz_oxide v0.9.1;zlib-rs v0.6.10;
+rc-zip-sync: miniz_oxide v0.8.9;
+rc-zip-tokio: miniz_oxide v0.8.9;
+ripunzip: flate2 v1.2.0;zlib-rs v0.6.10;zopfli v0.8.4;
+ripzip: flate2 v1.2.0;miniz_oxide v0.9.1;zlib-rs v0.6.10;
+safe_unzip: flate2 v1.2.0;zlib-rs v0.6.10;zopfli v0.8.4;
+stream-unzip: inflate v0.4.5;
+s-zip: async-compression v0.4.55;flate2 v1.2.0;miniz_oxide v0.9.1;
+tinyzip: flate2 v1.2.0;miniz_oxide v0.9.1;zlib-rs v0.6.10;
+unarc-rs: flate2 v1.2.0;miniz_oxide v0.9.1;zlib-rs v0.6.10;zopfli v0.8.4;
+unzip: flate2 v1.2.0;miniz_oxide v0.9.1;
+unzipper: miniz_oxide v0.8.9;
+zip: flate2 v1.2.0;zlib-rs v0.6.10;zopfli v0.8.4;
+zip-codec: flate2 v1.2.0;zlib-rs v0.6.10;
+zipcore: miniz_oxide v0.9.1;
+zip-forensic-core: flate2 v1.2.0;miniz_oxide v0.9.1;
+zip-miniz: flate2 v1.2.0;miniz_oxide v0.9.1;
+zip-zlibng: flate2 v1.2.0;libz-ng-sys v1.1.33;

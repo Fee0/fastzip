@@ -1,0 +1,9 @@
+[package]
+name = "bench-zip-zlibng"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+zip = { version = "=9.10.1", default-features = false, features = ["rayon", "deflate-flate2-zlib-ng"] }
+rayon = "1"
+[workspace]

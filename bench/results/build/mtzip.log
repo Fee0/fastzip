@@ -1,0 +1,5 @@
+    Updating crates.io index
+     Locking 8 packages to highest compatible versions
+   Compiling mtzip v4.0.3
+   Compiling bench-mtzip v0.0.0 (D:\code\ripzip\bench\adapters\mtzip)
+    Finished `release` profile [optimized] target(s) in 3.03s

@@ -1,0 +1,47 @@
+    Updating crates.io index
+     Locking 44 packages to highest compatible versions
+ Downloading crates ...
+  Downloaded crc v2.1.0
+  Downloaded miniz_oxide v0.5.4
+  Downloaded streaming-zip v0.5.0
+  Downloaded crc-catalog v1.1.1
+  Downloaded adler v1.0.2
+   Compiling adler v1.0.2
+   Compiling crc-catalog v1.1.1
+   Compiling crc v2.1.0
+   Compiling miniz_oxide v0.5.4
+   Compiling streaming-zip v0.5.0
+error[E0433]: cannot find `unix` in `os`
+  --> C:\Users\Fee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\streaming-zip-0.5.0\src\lib.rs:10:14
+   |
+10 | use std::os::unix::ffi::OsStringExt;
+   |              ^^^^ could not find `unix` in `os`
+
+error[E0599]: no method named `into_vec` found for struct `OsString` in the current scope
+   --> C:\Users\Fee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\streaming-zip-0.5.0\src\lib.rs:319:68
+    |
+319 |         self.add_file(path.as_ref().to_path_buf().into_os_string().into_vec(), modified, compression, &mut file, use_zip64)?;
+    |                                                                    ^^^^^^^^
+    |
+help: there is a method `into` with a similar name
+    |
+319 -         self.add_file(path.as_ref().to_path_buf().into_os_string().into_vec(), modified, compression, &mut file, use_zip64)?;
+319 +         self.add_file(path.as_ref().to_path_buf().into_os_string().into(), modified, compression, &mut file, use_zip64)?;
+    |
+
+error[E0599]: no method named `into_vec` found for struct `OsString` in the current scope
+   --> C:\Users\Fee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\streaming-zip-0.5.0\src\lib.rs:342:57
+    |
+342 |                     self.add_file(dest.into_os_string().into_vec(), modified, compression, &mut File::open(src)?, use_zip64)?;
+    |                                                         ^^^^^^^^
+    |
+help: there is a method `into` with a similar name
+    |
+342 -                     self.add_file(dest.into_os_string().into_vec(), modified, compression, &mut File::open(src)?, use_zip64)?;
+342 +                     self.add_file(dest.into_os_string().into(), modified, compression, &mut File::open(src)?, use_zip64)?;
+    |
+
+Some errors have detailed explanations: E0433, E0599.
+For more information about an error, try `rustc --explain E0433`.
+error: could not compile `streaming-zip` (lib) due to 3 previous errors
+warning: build failed, waiting for other jobs to finish...

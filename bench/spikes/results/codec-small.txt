@@ -1,0 +1,9 @@
+level 6            tiny 1T     size%         random 1T       size%
+zlib-rs               20.9     54.38                49     100.031
+sirocco               44.9     54.12               102     100.016
+deflate-turbo         28.7     53.47                89     100.009
+zenflate              32.9     53.48                80     100.009
+ldeflate              28.9     53.46                54     100.031
+zflate                28.4     54.02                96     100.009
+C zlib-ng             22.5     54.38                44     100.031
+C libdeflate          25.9     53.48                89     100.009

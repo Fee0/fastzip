@@ -1,0 +1,8 @@
+[package]
+name = "bench-consus-zip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+consus-zip = "=0.5.0"
+[workspace]

@@ -1,0 +1,72 @@
+# Rust ZIP library benchmark
+
+Measures how fast Rust libraries unzip and zip the same data. Results: [results/RESULTS.md](results/RESULTS.md).
+
+    python make_corpus.py        # downloads about 135 MB, builds corpus/
+    ./build.sh                   # one release build per library (Git Bash on Windows)
+    python run.py                # about 60 min, one job at a time; appends to results/results.jsonl
+    python run.py --noisy --seed 1   # repeat multi-threaded and noisy cases
+    python report.py
+
+## Test sets
+
+| Set | Files | Size | Content |
+|---|---:|---:|---|
+| silesia | 12 | 212 MB | Silesia corpus: text, binaries, database, medical images |
+| source | 4,768 | 106 MB | CPython 3.13.1 source tree |
+| enwik8 | 1 | 100 MB | One large text entry; shows who can parallelise inside an entry |
+| logs | 4 | 67 MB | Synthetic log lines, very compressible |
+| tiny | 8,000 | 2 MB | Synthetic JSON records of about 260 bytes; per-entry overhead |
+| incompressible | 10 | 58 MB | Random bytes, stored in the archive for unzip tests |
+
+Archives for the unzip tests are written by Python's `zipfile` at level 6.
+
+## Method
+
+- Each library is its own Cargo package with default features, so one crate cannot change another's `flate2` backend.
+  Plain `--release`, no `target-cpu`. Versions are pinned in `adapters/*/Cargo.toml`.
+- Four operations where the library offers them: unzip and zip in memory, unzip to and zip from disk
+  with the library's own function. Deflate level 6 where there is a setting (`consus-zip` and `omnizip` have none).
+- At least 3 timed runs (2 if they take over 15 s), repeated for 1.5 s when short. Tables show the median.
+- Unzipped content is checked against the originals, and written archives are re-read with Python's `zipfile`.
+- Readers that return a stream are drained in 64 KiB pieces; those that return a `Vec` are used that way.
+- `rawzip` and `tinyzip` leave compression to the caller, so their speed is mostly that of the codec they are
+  paired with here. This `tinyzip` pairing does not check CRCs; the `rawzip` ones do.
+- Rayon variants of `rawzip` and `piz` are loops written here (for `piz`, following its README).
+- `munzip`, `s-zip` and `unzipper` only read files, so their in-memory unzip includes reading a cached file.
+
+`ldeflate` was added on 2026-12-28, in one pass; it only zips from memory.
+The experiments that prepare fastzip are in [spikes/](spikes/README.md).
+
+## zlib-ng on Windows
+
+With the Visual Studio generator, the `cmake` crate drops `/O2`, and zlib-ng is built unoptimised: writing `logs`
+ran at 22 MB/s instead of 87. `build.sh` uses Ninja to avoid this. Anyone enabling `zip`'s zlib-ng feature with MSVC should check.
+
+## Not benchmarked
+
+| Crate | Reason |
+|---|---|
+| `libarchive2` 0.2.1 | Does not compile with MSVC (type mismatch in its own code) |
+| `unzip-rs` 0.2.0 | Its 2019 C build fails with MSVC |
+| `streaming-zip` 0.5.0, `zip-rs` 0.1.1 | Unix only |
+| `compress-tools` | Needs a system libarchive |
+| `hayazip` | Not on crates.io |
+| `zip_next`, `zip-extract`, `zip-extensions`, `zipcrawl`, `simple-zip`, `zip-lzma` | Wrappers or old forks of `zip` |
+| `rc-zip` | Measured through its I/O layers `rc-zip-sync` and `rc-zip-tokio` |
+| `zip-core`, `zip_structs`, `zip-framing`, `znippy-zip-core` | Parsing only; no decompression of their own |
+| `zipit` | Store only, no deflate |
+| `hatchzip` | Command-line tool that destroys its input archive |
+| `rustfs-zip` | Refuses the ZIP format despite its name |
+| `exav-unpack`, `alice-zip`, `jflib-compress` | Malware scanner, codec collections; not ZIP libraries |
+| `exarch-core` 0.15 | Needs Rust 1.100; 0.8.0 is measured instead |
+
+## Machine and limits
+
+- Intel i7-7820X (8 cores, 16 threads), 64 GB RAM, Windows 10, Rust 1.99, balanced power plan, one machine only.
+- Disk tests ran with `work/` and `corpus/` excluded from Windows Defender. In-memory tests ran without exclusions.
+  Results from before the exclusion are in `results/defender-on/`. Median speedup from excluding, across libraries:
+  unzip `tiny` 3.2x parallel and 1.5x single-threaded, unzip `source` 1.9x and 1.2x; every other disk case within about 6%.
+- Parallel unzip of `source` and `incompressible` stays noisy (typical interquartile range 60-75% of the median),
+  so small differences there mean nothing.
+- Input files were in the OS cache, so these are not cold-disk numbers. Memory use was not measured.

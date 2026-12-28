@@ -1,0 +1,39 @@
+   Compiling bindgen v0.72.1
+   Compiling libarchive2-sys v0.2.0
+   Compiling libarchive2 v0.2.1
+error[E0308]: mismatched types
+   --> C:\Users\Fee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libarchive2-0.2.1\src\reader.rs:407:21
+    |
+403 |                 libarchive2_sys::archive_read_open(
+    |                 ---------------------------------- arguments to this function are incorrect
+...
+407 |                     read_fn,
+    |                     ^^^^^^^ expected `i64`, found `isize`
+    |
+    = note: expected enum `Option<unsafe extern "C" fn(_, _, _) -> i64>`
+               found enum `Option<unsafe extern "C" fn(_, _, _) -> isize>`
+note: function defined here
+   --> D:/code/ripzip/bench/target\release\build\libarchive2-sys-e2781d4434133f60\out/bindings.rs:624:12
+    |
+624 |     pub fn archive_read_open(
+    |            ^^^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+    --> C:\Users\Fee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libarchive2-0.2.1\src\writer.rs:335:21
+     |
+ 331 |                 libarchive2_sys::archive_write_open(
+     |                 ----------------------------------- arguments to this function are incorrect
+...
+ 335 |                     write_fn,
+     |                     ^^^^^^^^ expected `i64`, found `isize`
+     |
+     = note: expected enum `Option<unsafe extern "C" fn(_, _, _, _) -> i64>`
+                found enum `Option<unsafe extern "C" fn(_, _, _, _) -> isize>`
+note: function defined here
+    --> D:/code/ripzip/bench/target\release\build\libarchive2-sys-e2781d4434133f60\out/bindings.rs:1061:12
+     |
+1061 |     pub fn archive_write_open(
+     |            ^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0308`.
+error: could not compile `libarchive2` (lib) due to 2 previous errors

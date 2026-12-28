@@ -1,0 +1,9 @@
+[package]
+name = "bench-arcforge-zip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+zip = { package = "arcforge-zip", version = "9.10", features = ["rayon"] }
+rayon = "1"
+[workspace]

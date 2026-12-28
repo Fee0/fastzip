@@ -1,0 +1,8 @@
+[package]
+name = "bench-munzip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+munzip = "=0.1.2"
+[workspace]

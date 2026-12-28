@@ -1,0 +1,33 @@
+silesia: 207 blocks
+                    1T*      16T  ok  without `03 00`
+zlib-rs             621     4214  true  true
+sirocco            1560     6130  true  false
+deflate-turbo       883     5231  true  false
+zenflate            923     5309  true  false
+zflate             1350     5533  true  false
+linflate            753     5357  true  true
+zune-inflate        431     2217  true  false
+C zlib-ng           795     5106  true  false
+C libdeflate       1054     5796  true  false
+enwik8: 96 blocks
+                    1T*      16T  ok  without `03 00`
+zlib-rs             479     3423  true  true
+sirocco            1543     5360  true  false
+deflate-turbo       679     4158  true  false
+zenflate            773     4688  true  false
+zflate             1343     5775  true  false
+linflate            592     4003  true  true
+zune-inflate        370     1902  true  false
+C zlib-ng           642     3679  true  false
+C libdeflate        876     4911  true  false
+source: 4780 blocks
+                    1T*      16T  ok  without `03 00`
+zlib-rs             637     2223  true  true
+sirocco            1479     2324  true  false
+deflate-turbo       839     2456  true  false
+zenflate            968     2396  true  false
+zflate             1285     2431  true  false
+linflate            806     2136  true  true
+zune-inflate        421     1432  true  false
+C zlib-ng           841     1707  true  false
+C libdeflate       1087     2253  true  false

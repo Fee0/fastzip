@@ -1,0 +1,8 @@
+[package]
+name = "bench-lo_zip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+lo_zip = "=0.8.0"
+[workspace]

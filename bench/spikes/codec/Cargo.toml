@@ -1,0 +1,20 @@
+[package]
+name = "spike-codec"
+version = "0.0.0"
+edition = "2024"
+[dependencies]
+rayon = "1"
+# Pure Rust candidates
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+sirocco = "=0.4.3"
+libdeflate_nrp = "=0.4.0" # declares Rust 1.100; builds on 1.99 with --ignore-rust-version
+zenflate = "=0.6.1"
+zflate = { path = "../vendor/zflate" } # 1.2.0 plus deflate_compress_piece
+deflate-turbo = "=0.4.0"
+ldeflate = "=0.1.5"
+linflate = "=0.1.21"
+zune-inflate = "=0.2.56"
+# C references
+libdeflater = "=1.27.1"
+libz-ng-sys = "=1.1.33"
+[workspace]

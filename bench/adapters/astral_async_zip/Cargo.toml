@@ -1,0 +1,9 @@
+[package]
+name = "bench-astral_async_zip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+async_zip = { package = "astral_async_zip", version = "=0.0.24", features = ["deflate"] }
+futures-lite = "2"
+[workspace]

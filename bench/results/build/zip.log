@@ -1,0 +1,5 @@
+    Updating crates.io index
+     Locking 86 packages to highest compatible versions
+   Compiling zip v9.10.1
+   Compiling bench-zip v0.0.0 (D:\code\ripzip\bench\adapters\zip)
+    Finished `release` profile [optimized] target(s) in 9.66s

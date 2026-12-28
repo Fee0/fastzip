@@ -1,0 +1,9 @@
+[package]
+name = "bench-stream-unzip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+stream-unzip = "=0.2.1"
+bytes = "1"
+[workspace]

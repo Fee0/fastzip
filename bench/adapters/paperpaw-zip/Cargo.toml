@@ -1,0 +1,9 @@
+[package]
+name = "bench-paperpaw-zip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+paperpaw-zip = "=0.6.0-beta.4"
+paperpaw-platform = "=0.6.0-beta.4"
+[workspace]
