@@ -1,5 +1,6 @@
 use crate::checksum::Crc32;
 use std::ops::Range;
+use std::sync::{Mutex, MutexGuard};
 
 use super::plan::{Plan, SelectedFile, WorkUnit};
 use super::target::{LargeOutput, Outcome, Target};
@@ -30,6 +31,22 @@ pub(super) struct Shared<'r, 'c> {
     pub(super) queue: WorkQueue<'c, DecodedChunk>,
     pub(super) progress: &'r Progress<'r>,
     pub(super) threads: usize,
+    pub(super) spare_buffers: Mutex<Vec<Vec<u8>>>,
+}
+
+impl Shared<'_, '_> {
+    fn spare_buffers(&self) -> MutexGuard<'_, Vec<Vec<u8>>> {
+        self.spare_buffers
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    fn buffer_with(&self, content: &[u8]) -> Vec<u8> {
+        let mut buffer = self.spare_buffers().pop().unwrap_or_default();
+        buffer.clear();
+        buffer.extend_from_slice(content);
+        buffer
+    }
 }
 
 #[derive(Default)]
@@ -135,6 +152,16 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         Ok(())
     }
 
+    fn content_start(&mut self, large_file: usize) -> Result<ArchiveOffset, Error> {
+        let large = &self.shared.plan.large_files[large_file];
+        if let Some(&start) = large.content_start.get() {
+            return Ok(start);
+        }
+        let entry = self.shared.files[large.file].entry;
+        let start = self.view.content_start(entry, &mut self.compressed)?;
+        Ok(*large.content_start.get_or_init(|| start))
+    }
+
     fn extract_indexed_block(&mut self, large_file: usize, block: usize) -> Result<(), Error> {
         let shared = self.shared;
         let large = &shared.plan.large_files[large_file];
@@ -154,8 +181,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         };
 
         let start = self
-            .view
-            .content_start(file.entry, &mut self.compressed)?
+            .content_start(large_file)?
             .after(large.block_starts[block]);
         let compressed =
             self.view
@@ -187,10 +213,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         let file = &shared.files[shared.plan.large_files[large_file].file];
         let offset = BlockSize::STORED_COPY.start_of(block);
         let len = BlockSize::STORED_COPY.len_of(block, UncompressedLen(file.entry.size()));
-        let start = self
-            .view
-            .content_start(file.entry, &mut self.compressed)?
-            .after(offset);
+        let start = self.content_start(large_file)?.after(offset);
         let content = self.view.read_at(start, len, &mut self.compressed)?;
         let checksum = Crc32::of(content);
         write_part(
@@ -206,9 +229,9 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
     fn extract_stream(&mut self, large_file: usize) -> Result<(), Error> {
         let shared = self.shared;
         let file = &shared.files[shared.plan.large_files[large_file].file];
-        let mut next = self.view.content_start(file.entry, &mut self.compressed)?;
+        let mut next = self.content_start(large_file)?;
         let end = next.after(file.entry.compressed_size());
-        let crowd = shared.threads * WAITING_CHUNKS_PER_THREAD;
+        let crowd = (shared.threads - 1) * WAITING_CHUNKS_PER_THREAD;
         let mut offset = 0;
 
         let (view, compressed, tally) = (&self.view, &mut self.compressed, &mut self.tally);
@@ -227,17 +250,19 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
                 if shared.queue.is_stopped() {
                     return Err(Error::Cancelled.into());
                 }
-                let chunk = DecodedChunk {
-                    large_file,
-                    offset,
-                    bytes: output.to_vec(),
-                };
+                let start = offset;
                 offset += output.len() as u64;
                 if offset > file.entry.size() {
                     return Err(StreamError::Corrupt);
                 }
-                if let Err(chunk) = shared.queue.push_unless_crowded(chunk, crowd) {
-                    write_chunk(shared, &chunk, tally)?;
+                if shared.queue.has_waiting_follow_ups(crowd) {
+                    write_chunk(shared, large_file, start, output, tally)?;
+                } else {
+                    shared.queue.push_follow_ups([DecodedChunk {
+                        large_file,
+                        offset: start,
+                        bytes: shared.buffer_with(output),
+                    }]);
                 }
                 Ok(())
             },
@@ -249,28 +274,31 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         }
     }
 
-    pub(super) fn write_chunk(&mut self, chunk: &DecodedChunk) -> Result<(), Error> {
-        write_chunk(self.shared, chunk, &mut self.tally)
+    pub(super) fn write_chunk(&mut self, chunk: DecodedChunk) -> Result<(), Error> {
+        write_chunk(
+            self.shared,
+            chunk.large_file,
+            chunk.offset,
+            &chunk.bytes,
+            &mut self.tally,
+        )?;
+        self.shared.spare_buffers().push(chunk.bytes);
+        Ok(())
     }
 }
 
 fn write_chunk(
     shared: &Shared<'_, '_>,
-    chunk: &DecodedChunk,
+    large_file: usize,
+    offset: u64,
+    content: &[u8],
     tally: &mut Tally,
 ) -> Result<(), Error> {
-    if chunk.bytes.is_empty() {
+    if content.is_empty() {
         return Ok(());
     }
-    let checksum = Crc32::of(&chunk.bytes);
-    write_part(
-        shared,
-        chunk.large_file,
-        chunk.offset,
-        &chunk.bytes,
-        checksum,
-        tally,
-    )
+    let checksum = Crc32::of(content);
+    write_part(shared, large_file, offset, content, checksum, tally)
 }
 
 fn write_part(

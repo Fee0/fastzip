@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
+use std::sync::OnceLock;
 
 use super::path::SafePath;
 use crate::archive::{Archive, Entry};
@@ -112,6 +113,7 @@ pub(super) enum WorkUnit {
 pub(super) struct LargeFile {
     pub(super) file: usize,
     pub(super) block_starts: Vec<u64>,
+    pub(super) content_start: OnceLock<ArchiveOffset>,
 }
 
 #[derive(Default)]
@@ -213,6 +215,10 @@ impl Plan {
         } else {
             self.units.push(WorkUnit::WholeStream { large_file });
         }
-        self.large_files.push(LargeFile { file, block_starts });
+        self.large_files.push(LargeFile {
+            file,
+            block_starts,
+            content_start: OnceLock::new(),
+        });
     }
 }

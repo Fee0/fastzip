@@ -194,6 +194,7 @@ impl<'h> Extractor<'h> {
             queue,
             progress: &progress,
             threads,
+            spare_buffers: Mutex::new(Vec::new()),
         };
         let total = Mutex::new(ExtractSummary::default());
         run_workers(threads, || {
@@ -249,7 +250,7 @@ fn work(shared: &Shared<'_, '_>) -> Tally {
     while let Some((job, _running)) = shared.queue.next_job() {
         let outcome = match job {
             Job::Unit(unit) => worker.extract(&shared.plan.units[unit]),
-            Job::FollowUp(chunk) => worker.write_chunk(&chunk),
+            Job::FollowUp(chunk) => worker.write_chunk(chunk),
         };
         if let Err(error) = outcome {
             shared.queue.fail(error);

@@ -130,15 +130,8 @@ impl<'c, F> WorkQueue<'c, F> {
         self.changed.notify_all();
     }
 
-    pub(crate) fn push_unless_crowded(&self, follow_up: F, crowd: usize) -> Result<(), F> {
-        let mut state = self.lock();
-        if state.follow_ups.len() >= crowd {
-            return Err(follow_up);
-        }
-        state.follow_ups.push_back(follow_up);
-        drop(state);
-        self.changed.notify_one();
-        Ok(())
+    pub(crate) fn has_waiting_follow_ups(&self, count: usize) -> bool {
+        self.lock().follow_ups.len() >= count
     }
 
     pub(crate) fn close_unit(&self) {
