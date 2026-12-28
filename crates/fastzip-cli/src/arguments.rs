@@ -111,9 +111,9 @@ pub struct ExtractArguments {
     pub max_entries: Option<u64>,
     #[arg(
         long,
-        help = "Give files the current time instead of the archived one, which is faster for many small files"
+        help = "Restore the archived modification times, which is slower for many small files"
     )]
-    pub no_timestamps: bool,
+    pub timestamps: bool,
     #[command(flatten)]
     pub existing: ExistingArguments,
     #[command(flatten)]

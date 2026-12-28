@@ -352,7 +352,10 @@ fn modification_times_and_folders_survive_a_round_trip() {
     let archive = source.path().join("a.zip");
     crate::compress([&input], &archive).unwrap();
     let output: PathBuf = source.path().join("output");
-    let summary = extract(&archive, &output).unwrap();
+    let summary = Extractor::new()
+        .timestamps(Timestamps::Restore)
+        .extract(&Archive::open(&archive).unwrap(), &output)
+        .unwrap();
     assert_eq!((summary.files, summary.directories), (1, 2));
     for name in ["input/file", "input/empty folder"] {
         let modified = fs::metadata(output.join(name)).unwrap().modified().unwrap();
@@ -361,7 +364,7 @@ fn modification_times_and_folders_survive_a_round_trip() {
 }
 
 #[test]
-fn ignored_timestamps_leave_files_and_folders_with_the_current_time() {
+fn timestamps_are_restored_only_on_request() {
     let source = TempDir::new().unwrap();
     let input = source.path().join("input");
     let old: SystemTime = UNIX_EPOCH + Duration::from_secs(1_500_000_001);
@@ -379,12 +382,12 @@ fn ignored_timestamps_leave_files_and_folders_with_the_current_time() {
         .unwrap()
         .1;
     let archive = Archive::from_bytes(bytes).unwrap();
-    for (timestamps, expects_old) in [(Timestamps::Restore, true), (Timestamps::Ignore, false)] {
+    for (extractor, expects_old) in [
+        (Extractor::new(), false),
+        (Extractor::new().timestamps(Timestamps::Restore), true),
+    ] {
         let output = TempDir::new().unwrap();
-        Extractor::new()
-            .timestamps(timestamps)
-            .extract(&archive, output.path())
-            .unwrap();
+        extractor.extract(&archive, output.path()).unwrap();
         for name in ["input", "input/small", "input/large"] {
             let modified = fs::metadata(output.path().join(name))
                 .and_then(|metadata| metadata.modified())

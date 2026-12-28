@@ -59,6 +59,6 @@ pub enum ExistingFiles {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Timestamps {
     #[default]
-    Restore,
     Ignore,
+    Restore,
 }

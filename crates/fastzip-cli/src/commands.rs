@@ -91,8 +91,8 @@ fn extract(
     for pattern in exclude {
         extractor = extractor.exclude(forward_slashes(pattern));
     }
-    if arguments.no_timestamps {
-        extractor = extractor.timestamps(Timestamps::Ignore);
+    if arguments.timestamps {
+        extractor = extractor.timestamps(Timestamps::Restore);
     }
     if let Some(limit) = arguments.max_size {
         extractor = extractor.max_total_bytes(limit);
