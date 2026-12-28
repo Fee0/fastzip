@@ -169,19 +169,22 @@ fn run(op: &Op, set: &str, corpus: &Path, work: &Path) -> Res<String> {
             fs::read(&zip)?; // warm the cache
             let mut n = 0;
             let mut check = None;
-            let times = sample(|| {
+            // Deleting a tree makes NTFS stall for seconds afterwards, so the trees stay until run.settle().
+            let mut times = vec![];
+            while times.len() < 3 && times.iter().sum::<f64>() < 15.0 {
+                if n > 0 {
+                    std::thread::sleep(Duration::from_secs(3));
+                }
                 n += 1;
                 let d = work.join(format!("x{n}"));
                 fs::create_dir_all(&d)?;
                 let t = Instant::now();
                 f(&zip, &d)?;
-                let e = t.elapsed();
+                times.push(t.elapsed().as_secs_f64());
                 if check.is_none() {
                     check = Some(tree_sum(&d));
                 }
-                fs::remove_dir_all(&d)?;
-                Ok(e)
-            })?;
+            }
             let (b, s, c) = check.unwrap();
             (times, format!("\"bytes\":{b},\"sum\":{s},\"files\":{c}"))
         }

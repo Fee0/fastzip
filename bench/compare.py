@@ -32,6 +32,8 @@ if __name__ == "__main__":
                     cases.insert(1, ("fastzip", "fastzip[timestamps]" if mt else "fastzip[1 thread, timestamps]"))
                 times, size = {v: [] for _, v in cases}, {}
                 for i in range(a.rounds):
+                    if op == "extract":
+                        run.settle()
                     for lib, v in random.sample(cases, len(cases)):
                         exe = run.B / "target" / "release" / f"bench-{lib}.exe"
                         r = run.one(exe, {"variant": v, "mt": mt, "op": op}, st)

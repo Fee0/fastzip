@@ -48,4 +48,4 @@ if errs:
 spread.sort(reverse=True)
 out += [f"\n## Noise\n\nMedian interquartile range / median over {len(spread)} cases: {sorted(s[0] for s in spread)[len(spread)//2]:.0%}. Widest:\n"]
 out += [f"- {s:.0%} {o} {v} {t}" for s, o, v, t in spread[:10]]
-(B / "results/RESULTS.md").write_text("# Results\n\nMB/s of uncompressed data, median of the timed runs. Higher is faster.\n" + "\n".join(out) + "\n")
+(B / "results/RESULTS.md").write_text("# Results\n\nMB/s of uncompressed data, median of the timed runs. Higher is faster.\n\nThe \"Unzip to disk\" tables were measured right after deleting files, which slows down sets with many files. Trust compare.jsonl and duel.txt there.\n" + "\n".join(out) + "\n")

@@ -1,10 +1,2 @@
-    Updating crates.io index
-     Locking 53 packages to highest compatible versions
- Downloading crates ...
-  Downloaded rc-zip-tokio v4.3.1
-  Downloaded tokio v1.55.1
-   Compiling tokio v1.55.1
-   Compiling futures-util v0.3.34
-   Compiling rc-zip-tokio v4.3.1
    Compiling bench-rc-zip-tokio v0.0.0 (D:\code\ripzip\bench\adapters\rc-zip-tokio)
-    Finished `release` profile [optimized] target(s) in 9.59s
+    Finished `release` profile [optimized] target(s) in 1.10s

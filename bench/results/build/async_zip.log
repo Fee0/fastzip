@@ -1,26 +1,3 @@
-    Updating crates.io index
-     Locking 35 packages to highest compatible versions
- Downloading crates ...
-  Downloaded array-init v2.1.0
-  Downloaded owo-colors v4.4.2
-  Downloaded binrw_derive v0.15.2
-  Downloaded binrw v0.15.2
-  Downloaded async_zip v0.0.19
-   Compiling proc-macro2 v1.0.113
-   Compiling binrw_derive v0.15.2
-   Compiling binrw v0.15.2
-   Compiling owo-colors v4.4.2
-   Compiling either v1.19.0
-   Compiling bytemuck v1.25.2
-   Compiling array-init v2.1.0
-   Compiling quote v1.0.47
-   Compiling syn v3.0.11
-   Compiling syn v2.0.119
-   Compiling thiserror-impl v2.0.24
-   Compiling pin-project-internal v1.2.0
-   Compiling pin-project v1.2.0
-   Compiling thiserror v2.0.24
-   Compiling async_zip v0.0.19
    Compiling bench-async_zip v0.0.0 (D:\code\ripzip\bench\adapters\async_zip)
 warning: use of deprecated struct `async_zip::base::read::seek::ZipFileReader`: Please use the `read1` module instead, as this module will be removed in a future release.
  --> src\main.rs:3:36
@@ -37,4 +14,4 @@ warning: use of deprecated struct `async_zip::base::read::seek::ZipFileReader`: 
   |                     ^^^^^^^^^^^^^
 
 warning: `bench-async_zip` (bin "bench-async_zip") generated 2 warnings
-    Finished `release` profile [optimized] target(s) in 17.52s
+    Finished `release` profile [optimized] target(s) in 2.00s

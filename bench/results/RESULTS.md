@@ -2,6 +2,8 @@
 
 MB/s of uncompressed data, median of the timed runs. Higher is faster.
 
+The "Unzip to disk" tables were measured right after deleting files, which slows down sets with many files. Trust compare.jsonl and duel.txt there.
+
 ## Unzip in memory, single-threaded
 
 | Library | Geomean | silesia | source | enwik8 | logs | tiny | incompressible | media |

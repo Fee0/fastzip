@@ -1,8 +1,2 @@
-    Updating crates.io index
-     Locking 9 packages to highest compatible versions
- Downloading crates ...
-  Downloaded zipcore v0.10.2
-   Compiling miniz_oxide v0.9.1
-   Compiling zipcore v0.10.2
    Compiling bench-zipcore v0.0.0 (D:\code\ripzip\bench\adapters\zipcore)
-    Finished `release` profile [optimized] target(s) in 4.86s
+    Finished `release` profile [optimized] target(s) in 1.43s

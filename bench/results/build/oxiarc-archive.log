@@ -1,27 +1,2 @@
-    Updating crates.io index
-     Locking 20 packages to highest compatible versions
-      Adding encoding_rs v0.8.35 (available: v0.8.44)
- Downloading crates ...
-  Downloaded oxiarc-core v0.4.2
-  Downloaded oxiarc-lz4 v0.4.2
-  Downloaded oxiarc-snappy v0.4.2
-  Downloaded oxiarc-bzip2 v0.4.2
-  Downloaded oxiarc-lzhuf v0.4.2
-  Downloaded oxiarc-brotli v0.4.2
-  Downloaded oxiarc-deflate v0.4.2
-  Downloaded oxiarc-archive v0.4.2
-  Downloaded oxiarc-zstd v0.4.2
-  Downloaded oxiarc-lzma v0.4.2
-   Compiling encoding_rs v0.8.35
-   Compiling oxiarc-core v0.4.2
-   Compiling oxiarc-lzma v0.4.2
-   Compiling oxiarc-bzip2 v0.4.2
-   Compiling oxiarc-lz4 v0.4.2
-   Compiling oxiarc-lzhuf v0.4.2
-   Compiling oxiarc-zstd v0.4.2
-   Compiling oxiarc-deflate v0.4.2
-   Compiling oxiarc-snappy v0.4.2
-   Compiling oxiarc-brotli v0.4.2
-   Compiling oxiarc-archive v0.4.2
    Compiling bench-oxiarc-archive v0.0.0 (D:\code\ripzip\bench\adapters\oxiarc-archive)
-    Finished `release` profile [optimized] target(s) in 11.06s
+    Finished `release` profile [optimized] target(s) in 1.49s

@@ -5,7 +5,7 @@
 Every result is checked: decompressed content against the corpus fingerprint, and written
 archives by re-reading them with Python's zipfile (which verifies each CRC).
 """
-import argparse, json, os, pathlib, random, shutil, statistics, subprocess, sys, zipfile, zlib
+import argparse, json, os, pathlib, random, shutil, statistics, subprocess, sys, time, zipfile, zlib
 
 B = pathlib.Path(__file__).parent.resolve()
 CORPUS, WORK, OUT = B / "corpus", B / "work", B / "results" / "results.jsonl"
@@ -25,13 +25,29 @@ def check_zip(want):
     ok = s == want["sum"] and n == want["files"] and methods <= {0, 8}
     return None if ok else f"bad archive: files={n} methods={methods}"
 
+def settle():
+    """Empties the work folder. Deleting many files makes the drive stall for seconds, so no timed run may follow closely."""
+    if WORK.exists():
+        shutil.rmtree(WORK)
+        time.sleep(30)
+
+
 def one(exe, c, st):
-    want = MANIFEST[st]
+    if c["op"] == "extract":
+        work = WORK / f"extract{time.time_ns()}"
+        work.mkdir(parents=True)
+        time.sleep(5)
+        return measure(exe, c, st, work)
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir()
+    return measure(exe, c, st, WORK)
+
+
+def measure(exe, c, st, work):
+    want = MANIFEST[st]
     r = {"lib": exe.stem.removeprefix("bench-"), **c, "set": st}
     try:
-        p = subprocess.run([exe, "run", c["variant"], c["op"], st, CORPUS, WORK], capture_output=True, text=True, errors="replace", timeout=TIMEOUT)
+        p = subprocess.run([exe, "run", c["variant"], c["op"], st, CORPUS, work], capture_output=True, text=True, errors="replace", timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return r | {"error": f"timeout {TIMEOUT}s"}
     line = [l for l in p.stdout.splitlines() if l.startswith("@@")]
@@ -77,6 +93,8 @@ if __name__ == "__main__":
     random.Random(a.seed).shuffle(jobs)  # spread slow drifts (heat, background load) over all libraries
     with open(OUT, "a") as f:
         for i, j in enumerate(jobs):
+            if j[1]["op"] == "extract":
+                settle()
             r = one(*j)
             f.write(json.dumps(r) + "\n")
             f.flush()

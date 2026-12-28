@@ -1,10 +1,2 @@
-    Updating crates.io index
-     Locking 25 packages to highest compatible versions
- Downloading crates ...
-  Downloaded async-deflate-zip v0.5.0
-   Compiling bytes v1.12.2
-   Compiling time v0.3.55
-   Compiling tokio v1.55.0
-   Compiling async-deflate-zip v0.5.0
    Compiling bench-async-deflate-zip v0.0.0 (D:\code\ripzip\bench\adapters\async-deflate-zip)
-    Finished `release` profile [optimized] target(s) in 9.39s
+    Finished `release` profile [optimized] target(s) in 1.17s

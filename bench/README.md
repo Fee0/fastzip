@@ -13,7 +13,7 @@ More scripts, all for fastzip itself:
 | Script | What it does |
 |---|---|
 | `compare.py` | fastzip and its best rival libraries, taking turns in random order; the fairest speed comparison |
-| `duel.py <set> <rounds> [minutes] [pause]` | unzipping to disk against `piz` and `ripzip` over many paired rounds, with an interval |
+| `duel.py <set> <rounds> [minutes] [library:variant,...]` | unzipping to disk against `piz` and `ripzip`, or the named libraries, over many paired rounds, with an interval |
 | `tools.py <zipflare.exe>` | whole programs: fastzip, Zipflare and 7-Zip |
 | `levels.py <zipflare.exe>` | speed and size at the fastest, default and smallest level |
 | `linux.sh` | fastzip and pigz on Linux |
@@ -40,19 +40,24 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 
 ## Where fastzip stands (2026-12-28)
 
-- **Libraries, Windows:** ahead of the best rival in 54 of 56 cases. The closest lead is 1.5%, reading `incompressible` in
-  memory on all threads. The other two, unzipping `source` and `tiny` to disk on all threads, are decided by drive stalls of
-  up to 2 s that hit every library, so `duel.py` measures them over many rounds (`results/duel.txt`, `results/duel.jsonl`):
+- **Libraries, Windows:** ahead of the best rival in 55 of 56 cases and even in one: unzipping `incompressible` to disk on
+  one thread. The closest lead is 1.5%, reading `incompressible` in memory on all threads (`results/compare.jsonl`).
+- **Close cases** have 25 rounds in `duel.py` (`results/duel.txt`). Ahead means that the whole 95% interval is above 1.0,
+  even that the estimate is at least 0.95x and the interval includes 1.0. Both rules were set before measuring.
 
-  | Set | Conditions | Against `piz` | Against `ripzip` |
+  | Unzipping to disk | Against | Speed | 95% interval |
   |---|---|---:|---:|
-  | `source` | 8 s pause before each program, 48 rounds | 1.33x (95% interval 1.14 to 1.57) | 1.07x (0.79 to 1.30) |
-  | `source` | no pause, 56 rounds | 0.94x (0.86 to 0.99) | 0.94x (0.87 to 1.04) |
-  | `tiny` | no pause, 20 rounds | 1.10x (0.96 to 1.25) | 1.20x (1.04 to 1.34) |
+  | `source`, all threads | `piz` | 1.26x | 1.17 to 1.34 |
+  | | `ripzip` | 1.29x | 1.25 to 1.31 |
+  | `tiny`, all threads | `piz` | 1.11x | 1.10 to 1.14 |
+  | | `ripzip` | 1.21x | 1.19 to 1.24 |
+  | `incompressible`, one thread | `zip` | 1.01x | 0.97 to 1.07 |
+  | | `zip[miniz_oxide]` | 1.02x | 0.96 to 1.06 |
+  | `incompressible`, all threads | `zip[zlib-ng]` + rayon | 1.10x | 1.07 to 1.12 |
+  | | `arcforge-zip` + rayon | 1.09x | 1.06 to 1.11 |
 
-- **Behind in one case:** `source` without pauses, by about 6%.
-  `source` was at 0.58x `ripzip` while threads took neighbouring batches of 64 files. Batches of 8 from 16 distant parts of
-  the archive fixed most of that. Fewer threads, not reserving file sizes and another access mode made no difference.
+  `compare.py`, with 3 rounds, showed 0.91x for `incompressible` on one thread.
+- **With `--timestamps`**, unzipping `tiny` on all threads is at 0.87x the best rival, none of which restore timestamps.
 - **Timestamps:** fastzip restores them only on request, like every library here. `fastzip[timestamps]` measures that.
 - **`zip-codec`** counts as multi-threaded for unzipping to disk, as its async runtime keeps 7 threads busy there.
 - **Libraries, Linux, many small files (`results/linux.txt`):** against the best rival: `tiny` one 1.13x `zip-codec`, `tiny` all 1.29x `piz+rayon`,
@@ -74,6 +79,11 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 - Four operations where the library offers them: unzip and zip in memory, unzip to and zip from disk
   with the library's own function. Deflate level 6 where there is a setting (`consus-zip` and `omnizip` have none).
 - At least 3 timed runs (2 if they take over 15 s), repeated for 1.5 s when short. Tables show the median.
+- Unzipping to disk always takes 3 runs with pauses of 3 s, into new folders. Those are deleted only between rounds,
+  followed by 30 s of waiting. Until the evening of 2026-12-28 they were deleted right before the next timed run, which makes
+  NTFS stall for up to 2 s: with fastzip on `source`, 12 of 20 runs were free of stalls that way, 20 of 20 after 30 s of
+  waiting. By the old method fastzip was at 0.94x `ripzip` and `piz` on `source`. `duel.py`, `compare.py` and `run.py` use the
+  new method, but the "Unzip to disk" tables in `results/RESULTS.md` and all of `tools.py` still come from the old one.
 - Unzipped content is checked against the originals, and written archives are re-read with Python's `zipfile`.
 - Readers that return a stream are drained in 64 KiB pieces; those that return a `Vec` are used that way.
 - `rawzip` and `tinyzip` leave compression to the caller, so their speed is mostly that of the codec they are

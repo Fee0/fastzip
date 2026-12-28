@@ -1,9 +1,24 @@
-source: 48 rounds, 8 s pause, median ms (best): fastzip 1244 (395), piz+rayon 1649 (462), ripzip 1326 (493)
-  fastzip against piz+rayon: 1.33x, 95% interval 1.14 to 1.57
-  fastzip against ripzip: 1.07x, 95% interval 0.79 to 1.30
-source: 56 rounds, 0 s pause, median ms (best): fastzip 1944 (390), piz+rayon 1825 (462), ripzip 1820 (483)
-  fastzip against piz+rayon: 0.94x, 95% interval 0.86 to 0.99
-  fastzip against ripzip: 0.94x, 95% interval 0.87 to 1.04
-tiny: 20 rounds, median ms (best): fastzip 812 (576), piz+rayon 889 (641), ripzip 971 (690)
-  fastzip against piz+rayon: 1.10x, 95% interval 0.96 to 1.25
-  fastzip against ripzip: 1.20x, 95% interval 1.04 to 1.34
+source: 25 rounds, median ms (best): fastzip 408 (383), piz+rayon 516 (444), ripzip 527 (459)
+  fastzip: 2 of 75 runs stalled, mean 453 ms
+  piz+rayon: 26 of 75 runs stalled, mean 775 ms
+  ripzip: 0 of 75 runs stalled, mean 542 ms
+  fastzip against piz+rayon: 1.26x, 95% interval 1.17 to 1.34
+  fastzip against ripzip: 1.29x, 95% interval 1.25 to 1.31
+tiny: 25 rounds, median ms (best): fastzip 613 (551), piz+rayon 681 (626), ripzip 742 (689)
+  fastzip: 0 of 75 runs stalled, mean 618 ms
+  piz+rayon: 0 of 75 runs stalled, mean 687 ms
+  ripzip: 0 of 75 runs stalled, mean 763 ms
+  fastzip against piz+rayon: 1.11x, 95% interval 1.10 to 1.14
+  fastzip against ripzip: 1.21x, 95% interval 1.19 to 1.24
+incompressible: 25 rounds, median ms (best): fastzip[1 thread] 61 (37), zip 62 (39), zip[miniz_oxide] 62 (35)
+  fastzip[1 thread]: 3 of 75 runs stalled, mean 59 ms
+  zip: 11 of 75 runs stalled, mean 64 ms
+  zip[miniz_oxide]: 18 of 75 runs stalled, mean 62 ms
+  fastzip against zip: 1.01x, 95% interval 0.97 to 1.07
+  fastzip against zip[miniz_oxide]: 1.02x, 95% interval 0.96 to 1.06
+incompressible: 25 rounds, median ms (best): fastzip 26 (21), zip[zlib-ng]+rayon 28 (23), arcforge-zip+rayon 28 (22)
+  fastzip: 2 of 75 runs stalled, mean 26 ms
+  zip[zlib-ng]+rayon: 5 of 75 runs stalled, mean 30 ms
+  arcforge-zip+rayon: 5 of 75 runs stalled, mean 29 ms
+  fastzip against zip[zlib-ng]+rayon: 1.10x, 95% interval 1.07 to 1.12
+  fastzip against arcforge-zip+rayon: 1.09x, 95% interval 1.06 to 1.11
