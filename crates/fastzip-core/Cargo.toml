@@ -10,7 +10,7 @@ workspace = true
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-crc32fast = "1.5"
+crc-fast = { version = "1.10", default-features = false, features = ["std"] }
 sirocco = "=0.4.3"
 tempfile = "3"
 thiserror = "2"

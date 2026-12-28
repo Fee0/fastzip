@@ -1,3 +1,16 @@
+    Updating crates.io index
+     Locking 7 packages to highest compatible versions
+      Adding crc-fast v1.10.0
+      Adding crypto-common v0.1.7
+      Adding digest v0.10.7
+      Adding generic-array v0.14.7 (available: v0.14.9)
+      Adding spin v0.10.1
+      Adding typenum v1.20.1
+      Adding version_check v0.9.5
+   Compiling spin v0.10.1
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling crc-fast v1.10.0
    Compiling fastzip-core v0.1.0 (D:\code\ripzip\crates\fastzip-core)
    Compiling bench-fastzip v0.0.0 (D:\code\ripzip\bench\adapters\fastzip)
-    Finished `release` profile [optimized] target(s) in 3.53s
+    Finished `release` profile [optimized] target(s) in 7.76s

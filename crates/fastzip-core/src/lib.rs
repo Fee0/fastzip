@@ -1,4 +1,5 @@
 mod archive;
+mod checksum;
 mod codec;
 mod compress;
 mod engine;

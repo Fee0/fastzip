@@ -1,3 +1,4 @@
+use crate::checksum::{Crc32, crc32};
 use std::fs::File;
 use std::ops::Range;
 
@@ -37,7 +38,7 @@ pub(super) struct CompressedBlock {
     pub(super) method: Method,
     pub(super) is_first: bool,
     pub(super) is_last: bool,
-    pub(super) crc: crc32fast::Hasher,
+    pub(super) crc: Crc32,
 }
 
 pub(super) struct Worker<'s, C> {
@@ -136,7 +137,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         };
         let content = EncodedContent {
             method,
-            crc32: crc32fast::hash(input),
+            crc32: crc32(input),
             compressed: CompressedLen((bytes.len() - content_start) as u64),
         };
 
@@ -164,8 +165,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         let input = source.read(start, len, &mut self.read_buffer)?;
         let position = BlockPosition::of(block, large_file.block_count);
 
-        let mut crc = crc32fast::Hasher::new();
-        crc.update(input);
+        let crc = Crc32::of(input);
         match (&mut self.compressor, method) {
             (Some(compressor), Method::Deflated) => {
                 if self.probe.finds_no_savings_in(input) {

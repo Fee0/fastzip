@@ -1,3 +1,4 @@
+use crate::checksum::Crc32;
 use std::collections::BTreeMap;
 
 use super::scan::ScannedEntry;
@@ -29,7 +30,7 @@ struct FinishedEntry {
 struct OpenFile {
     header_offset: ArchiveOffset,
     compressed: u64,
-    crc: crc32fast::Hasher,
+    crc: Crc32,
     blocks: Vec<BlockRecord>,
 }
 
@@ -102,7 +103,7 @@ impl<'s> Layout<'s> {
             self.open_file = Some(OpenFile {
                 header_offset: self.end,
                 compressed: 0,
-                crc: crc32fast::Hasher::new(),
+                crc: Crc32::default(),
                 blocks: Vec::new(),
             });
             match self.headers {
@@ -132,9 +133,9 @@ impl<'s> Layout<'s> {
         open.compressed += bytes.len() as u64;
         open.blocks.push(BlockRecord {
             compressed: bytes.len() as u32,
-            crc32: block.crc.clone().finalize(),
+            crc32: block.crc.value(),
         });
-        open.crc.combine(&block.crc);
+        open.crc.append(block.crc);
         self.append(bytes, true, placed);
         if block.is_last {
             self.finish_file(block, open, placed);
@@ -152,7 +153,7 @@ impl<'s> Layout<'s> {
         let description = &self.entries[block.entry].description;
         let content = EncodedContent {
             method: block.method,
-            crc32: open.crc.finalize(),
+            crc32: open.crc.value(),
             compressed: CompressedLen(open.compressed),
         };
         let mut bytes = Vec::new();

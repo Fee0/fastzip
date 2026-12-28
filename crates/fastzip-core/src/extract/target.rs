@@ -1,3 +1,4 @@
+use crate::checksum::Crc32;
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
 use std::io;
@@ -172,7 +173,7 @@ enum LargeDestination {
 struct LargeState {
     destination: LargeDestination,
     missing_bytes: u64,
-    checksums: BTreeMap<u64, crc32fast::Hasher>,
+    checksums: BTreeMap<u64, Crc32>,
 }
 
 pub(super) enum LargeWriter {
@@ -242,7 +243,7 @@ impl LargeOutput {
         file: &SelectedFile<'_>,
         writer: LargeWriter,
         part: Range<u64>,
-        checksum: crc32fast::Hasher,
+        checksum: Crc32,
     ) -> Result<Option<Outcome>, Error> {
         drop(writer);
         let mut state = self.lock();
@@ -254,11 +255,11 @@ impl LargeOutput {
         if state.missing_bytes > 0 {
             return Ok(None);
         }
-        let mut whole = crc32fast::Hasher::new();
+        let mut whole = Crc32::default();
         for part in std::mem::take(&mut state.checksums).values() {
-            whole.combine(part);
+            whole.append(*part);
         }
-        if whole.finalize() != file.entry.crc32() {
+        if whole.value() != file.entry.crc32() {
             state.destination = LargeDestination::Skipped;
             return Err(file.entry.damaged());
         }

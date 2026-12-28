@@ -1,3 +1,4 @@
+use crate::checksum::Crc32;
 use std::ops::Range;
 
 use super::plan::{Plan, SelectedFile, WorkUnit};
@@ -167,9 +168,8 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         self.decompressor
             .decompress_block(compressed, position, content)
             .map_err(|_| damaged())?;
-        let mut checksum = crc32fast::Hasher::new();
-        checksum.update(content);
-        if checksum.clone().finalize() != record.crc32 {
+        let checksum = Crc32::of(content);
+        if checksum.value() != record.crc32 {
             return Err(damaged());
         }
         write_part(
@@ -192,8 +192,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
             .content_start(file.entry, &mut self.compressed)?
             .after(offset);
         let content = self.view.read_at(start, len, &mut self.compressed)?;
-        let mut checksum = crc32fast::Hasher::new();
-        checksum.update(content);
+        let checksum = Crc32::of(content);
         write_part(
             shared,
             large_file,
@@ -263,8 +262,7 @@ fn write_chunk(
     if chunk.bytes.is_empty() {
         return Ok(());
     }
-    let mut checksum = crc32fast::Hasher::new();
-    checksum.update(&chunk.bytes);
+    let checksum = Crc32::of(&chunk.bytes);
     write_part(
         shared,
         chunk.large_file,
@@ -280,7 +278,7 @@ fn write_part(
     large_file: usize,
     offset: u64,
     content: &[u8],
-    checksum: crc32fast::Hasher,
+    checksum: Crc32,
     tally: &mut Tally,
 ) -> Result<(), Error> {
     let file = &shared.files[shared.plan.large_files[large_file].file];

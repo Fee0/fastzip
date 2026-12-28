@@ -1,3 +1,4 @@
+use crate::checksum::crc32;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs::File;
@@ -429,7 +430,7 @@ pub(crate) fn decode<'b, D: BlockDecompressor>(
         }
         _ => compressed,
     };
-    if crc32fast::hash(content) == entry.crc32() {
+    if crc32(content) == entry.crc32() {
         Ok(content)
     } else {
         Err(entry.damaged())

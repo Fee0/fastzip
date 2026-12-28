@@ -210,7 +210,7 @@ fn archive_with_one_block_cut_differently() -> Vec<u8> {
     bytes[blocks..blocks + 4].copy_from_slice(&(first - 1).to_le_bytes());
     bytes[blocks + 8..blocks + 12].copy_from_slice(&(second + 1).to_le_bytes());
     let index_start = blocks - 24;
-    let crc32 = crc32fast::hash(&bytes[index_start..footer + 16]);
+    let crc32 = crate::checksum::crc32(&bytes[index_start..footer + 16]);
     bytes[footer + 16..footer + 20].copy_from_slice(&crc32.to_le_bytes());
     bytes
 }

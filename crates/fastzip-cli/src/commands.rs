@@ -76,7 +76,7 @@ fn extract(
 ) -> Result<(), Failure> {
     let archive = Archive::open(&arguments.archive)?;
     let folder = match &arguments.destination {
-        Some(folder) => folder.clone(),
+        Some(folder) => Destination::named(folder),
         None => default_folder(&arguments.archive, &archive)?,
     };
     let mut extractor = Extractor::new()
@@ -97,9 +97,9 @@ fn extract(
     if let Some(limit) = arguments.max_entries {
         extractor = extractor.max_entries(limit);
     }
-    let summary = extractor.extract(&archive, &folder)?;
+    let summary = extractor.extract(&archive, &folder.root)?;
     report_extraction(
-        &format!("{}: extracted", folder.display()),
+        &format!("{}: extracted", folder.shown.display()),
         &summary,
         &archive,
         reporter,
@@ -220,7 +220,22 @@ fn default_archive(inputs: &[PathBuf]) -> Result<PathBuf, Failure> {
     Ok(archive.into())
 }
 
-fn default_folder(path: &Path, archive: &Archive<'_>) -> Result<PathBuf, Failure> {
+struct Destination {
+    root: PathBuf,
+    shown: PathBuf,
+}
+
+impl Destination {
+    fn named(folder: impl Into<PathBuf>) -> Self {
+        let root = folder.into();
+        Self {
+            shown: root.clone(),
+            root,
+        }
+    }
+}
+
+fn default_folder(path: &Path, archive: &Archive<'_>) -> Result<Destination, Failure> {
     let (Some(folder), Some(_)) = (path.file_stem(), path.extension()) else {
         return Err(Failure::usage(
             "this archive's name suggests no folder name: add -d FOLDER",
@@ -230,8 +245,11 @@ fn default_folder(path: &Path, archive: &Archive<'_>) -> Result<PathBuf, Failure
         .only_top_folder()
         .is_some_and(|top| folder.to_str() == Some(top));
     if already_has_that_folder {
-        Ok(PathBuf::from("."))
+        Ok(Destination {
+            root: PathBuf::from("."),
+            shown: folder.into(),
+        })
     } else {
-        Ok(folder.into())
+        Ok(Destination::named(folder))
     }
 }

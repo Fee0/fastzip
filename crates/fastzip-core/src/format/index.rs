@@ -1,3 +1,4 @@
+use crate::checksum::crc32;
 use std::collections::HashMap;
 
 use super::bytes::{Cursor, PutLittleEndian};
@@ -43,7 +44,7 @@ pub(crate) fn put_index(files: &[IndexedFile], block_size: BlockSize, out: &mut 
     out.put_u32(block_size.field());
     out.put_u32(files.len() as u32);
     out.put_u64(body_len);
-    let crc32 = crc32fast::hash(&out[start..]);
+    let crc32 = crc32(&out[start..]);
     out.put_u32(crc32);
     out.put_u16(VERSION);
     out.extend_from_slice(&MARKER);
@@ -92,7 +93,7 @@ impl VerifiedIndex {
         let block_size = BlockSize::from_archive(footer.u32()?).ok_or(FormatError::DamagedIndex)?;
         let file_count = footer.u32()?;
         footer.skip(8)?;
-        if footer.u32()? != crc32fast::hash(&index[..body.len() + CHECKED_FOOTER_LEN]) {
+        if footer.u32()? != crc32(&index[..body.len() + CHECKED_FOOTER_LEN]) {
             return Err(FormatError::DamagedIndex);
         }
 
