@@ -1,0 +1,418 @@
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::num::NonZeroUsize;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use tempfile::TempDir;
+use zip::write::SimpleFileOptions;
+
+use super::*;
+use crate::codec::contract::{random_bytes, repetitive_text};
+use crate::{Compressor, EntryKind, FormatError, Input, Level};
+
+type Files = BTreeMap<String, Vec<u8>>;
+
+const MIB: usize = 1 << 20;
+
+fn varied_files() -> Files {
+    let mut files: Files = [
+        ("empty.txt", Vec::new()),
+        ("exactly one block", repetitive_text(MIB)),
+        ("one byte over a block", repetitive_text(MIB + 1)),
+        ("text", repetitive_text(7 * MIB + 3)),
+        ("random", random_bytes(3 * MIB + 5)),
+        ("deep/er/ünïcode.txt", b"hello".to_vec()),
+    ]
+    .into_iter()
+    .map(|(name, content)| (name.to_owned(), content))
+    .collect();
+    for index in 0..200 {
+        files.insert(format!("many/{index:03}.txt"), repetitive_text(index * 37));
+    }
+    files
+}
+
+fn packed_by_us(files: &Files, level: Level) -> Vec<u8> {
+    let inputs = files
+        .iter()
+        .map(|(name, content)| Input::memory(name.as_str(), content.as_slice()));
+    let compressor = Compressor::new().level(level);
+    compressor.compress_to_writer(inputs, Vec::new()).unwrap().1
+}
+
+fn packed_by_the_zip_crate(files: &Files) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+    for (name, content) in files {
+        writer
+            .start_file(name.as_str(), SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(content).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+fn read_folder(root: &Path) -> Files {
+    let mut files = Files::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(folder) = pending.pop() {
+        for entry in fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let name = path.strip_prefix(root).unwrap().to_str().unwrap();
+                files.insert(name.replace('\\', "/"), fs::read(&path).unwrap());
+            }
+        }
+    }
+    files
+}
+
+fn threads(count: usize) -> Threads {
+    Threads::Exactly(NonZeroUsize::new(count).unwrap())
+}
+
+fn without_index(mut archive: Vec<u8>) -> Vec<u8> {
+    let marker = archive.windows(4).rposition(|w| w == b"FZIX").unwrap();
+    archive[marker] ^= 1;
+    archive
+}
+
+#[test]
+fn archives_of_any_origin_extract_completely_with_any_thread_count() {
+    let files = varied_files();
+    let deflated = packed_by_us(&files, Level::default());
+    let archives = [
+        ("deflated", deflated.clone()),
+        ("stored", packed_by_us(&files, Level::STORE)),
+        ("no index", without_index(deflated)),
+        ("zip crate", packed_by_the_zip_crate(&files)),
+    ];
+    for (origin, bytes) in archives {
+        let archive = Archive::from_bytes(bytes).unwrap();
+        for count in [1, 2, 16] {
+            let folder = tempfile::tempdir().unwrap();
+            let summary = Extractor::new()
+                .threads(threads(count))
+                .extract(&archive, folder.path())
+                .unwrap();
+            assert!(read_folder(folder.path()) == files, "{origin}, {count}");
+            assert_eq!(summary.files, files.len() as u64);
+            assert_eq!(
+                summary.output_bytes,
+                files.values().map(|f| f.len() as u64).sum::<u64>()
+            );
+        }
+        assert_eq!(archive.verify().unwrap().files, files.len() as u64);
+    }
+}
+
+#[test]
+fn single_entries_are_readable_from_disk_and_memory() {
+    let files = varied_files();
+    let bytes = packed_by_us(&files, Level::default());
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("a.zip");
+    fs::write(&path, &bytes).unwrap();
+    for archive in [
+        Archive::open(&path).unwrap(),
+        Archive::from_bytes(bytes).unwrap(),
+    ] {
+        for (name, content) in &files {
+            assert!(archive.read(name).unwrap() == *content, "{name}");
+        }
+        assert!(matches!(archive.read("nope"), Err(Error::NoSuchEntry(_))));
+    }
+}
+
+#[test]
+fn data_before_the_archive_is_tolerated_as_in_self_extracting_files() {
+    let files = varied_files();
+    let mut bytes = random_bytes(12_345);
+    bytes.extend(packed_by_us(&files, Level::default()));
+    let archive = Archive::from_bytes(bytes).unwrap();
+    assert!(archive.read("text").unwrap() == files["text"]);
+    archive.verify().unwrap();
+}
+
+#[test]
+fn damage_is_reported_with_the_affected_block() {
+    let files = Files::from([("text".to_owned(), repetitive_text(5 * MIB))]);
+    let mut bytes = packed_by_us(&files, Level::default());
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 0xFF;
+    let archive = Archive::from_bytes(bytes).unwrap();
+    let Err(Error::DamagedContent { name, bytes }) = archive.verify() else {
+        panic!("damage went unnoticed");
+    };
+    assert_eq!(name, "text");
+    assert_eq!(bytes, 2 * MIB as u64..3 * MIB as u64);
+}
+
+#[test]
+fn damaged_files_are_not_left_behind() {
+    for name in ["exactly one block", "text"] {
+        let files = Files::from([(name.to_owned(), varied_files()[name].clone())]);
+        for mut bytes in [
+            packed_by_us(&files, Level::default()),
+            packed_by_us(&files, Level::STORE),
+            packed_by_the_zip_crate(&files),
+        ] {
+            let middle = bytes.len() / 2;
+            bytes[middle] ^= 0xFF;
+            let folder = tempfile::tempdir().unwrap();
+            let archive = Archive::from_bytes(bytes).unwrap();
+            let error = Extractor::new()
+                .extract(&archive, folder.path())
+                .unwrap_err();
+            assert!(matches!(error, Error::DamagedContent { .. }), "{error}");
+            assert_eq!(read_folder(folder.path()), Files::new());
+        }
+    }
+}
+
+#[test]
+fn any_single_damaged_byte_gives_an_error_or_the_right_content() {
+    let files = Files::from([
+        ("a".to_owned(), repetitive_text(300)),
+        ("b".to_owned(), random_bytes(50)),
+    ]);
+    let intact = packed_by_us(&files, Level::default());
+    for position in 0..intact.len() {
+        let mut bytes = intact.clone();
+        bytes[position] ^= 0x55;
+        let Ok(archive) = Archive::from_bytes(bytes) else {
+            continue;
+        };
+        for entry in archive.entries() {
+            if let Ok(content) = archive.reader().read(entry)
+                && entry.kind() == EntryKind::File
+                && files.contains_key(entry.name())
+            {
+                assert!(*content == files[entry.name()], "byte {position}");
+            }
+        }
+    }
+}
+
+fn archive_with_one_block_cut_differently() -> Vec<u8> {
+    let content = repetitive_text(2 * MIB);
+    let files = Files::from([("text".to_owned(), content)]);
+    let mut bytes = packed_by_us(&files, Level::default());
+    let marker = bytes.windows(4).rposition(|w| w == b"FZIX").unwrap();
+    let footer = marker - 22;
+    let blocks = footer - 16;
+    let field = |bytes: &[u8], at: usize| {
+        u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+    };
+    let (first, second) = (field(&bytes, blocks), field(&bytes, blocks + 8));
+    bytes[blocks..blocks + 4].copy_from_slice(&(first - 1).to_le_bytes());
+    bytes[blocks + 8..blocks + 12].copy_from_slice(&(second + 1).to_le_bytes());
+    let index_start = blocks - 24;
+    let crc32 = crc32fast::hash(&bytes[index_start..footer + 16]);
+    bytes[footer + 16..footer + 20].copy_from_slice(&crc32.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn an_index_that_cuts_blocks_differently_is_an_error_not_different_content() {
+    let archive = Archive::from_bytes(archive_with_one_block_cut_differently()).unwrap();
+    assert!(
+        archive
+            .index()
+            .blocks_of(archive.entries()[0].checked())
+            .is_some()
+    );
+    assert!(matches!(
+        archive.verify(),
+        Err(Error::DamagedContent { .. })
+    ));
+}
+
+fn extract_twice(existing: ExistingFiles) -> (Result<ExtractSummary, Error>, Files, TempDir) {
+    let files = varied_files();
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("text"), "mine").unwrap();
+    fs::write(folder.path().join("empty.txt"), "mine").unwrap();
+    let bytes = packed_by_us(&files, Level::default());
+    let result = Extractor::new()
+        .existing_files(existing)
+        .extract(&Archive::from_bytes(bytes).unwrap(), folder.path());
+    (result, read_folder(folder.path()), folder)
+}
+
+#[test]
+fn existing_files_are_kept_replaced_or_reported() {
+    let (failed, files, _folder) = extract_twice(ExistingFiles::Fail);
+    assert!(matches!(failed, Err(Error::AlreadyExists(_))));
+    assert_eq!(files["text"], b"mine");
+
+    let (skipped, files, _folder) = extract_twice(ExistingFiles::Skip);
+    assert_eq!(skipped.unwrap().skipped_existing, 2);
+    assert_eq!(files["text"], b"mine");
+    assert_eq!(files["empty.txt"], b"mine");
+    assert_eq!(files.len(), varied_files().len());
+
+    let (replaced, files, _folder) = extract_twice(ExistingFiles::Overwrite);
+    assert_eq!(replaced.unwrap().skipped_existing, 0);
+    assert!(files == varied_files());
+}
+
+#[test]
+fn a_damaged_replacement_keeps_the_existing_file() {
+    let files = Files::from([("text".to_owned(), repetitive_text(3 * MIB))]);
+    let mut bytes = packed_by_us(&files, Level::default());
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 0xFF;
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("text"), "mine").unwrap();
+    Extractor::new()
+        .existing_files(ExistingFiles::Overwrite)
+        .extract(&Archive::from_bytes(bytes).unwrap(), folder.path())
+        .unwrap_err();
+    let left = Files::from([("text".to_owned(), b"mine".to_vec())]);
+    assert_eq!(read_folder(folder.path()), left);
+}
+
+#[test]
+fn unsafe_names_are_refused_before_anything_is_written() {
+    let files = Files::from([
+        ("fine".to_owned(), b"x".to_vec()),
+        ("aa/evil".to_owned(), b"x".to_vec()),
+    ]);
+    let mut bytes = packed_by_the_zip_crate(&files);
+    while let Some(at) = bytes.windows(7).position(|w| w == b"aa/evil") {
+        bytes[at..at + 2].copy_from_slice(b"..");
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let error = Extractor::new()
+        .extract(&Archive::from_bytes(bytes).unwrap(), folder.path())
+        .unwrap_err();
+    assert!(matches!(error, Error::UnsafePath(_)));
+    assert_eq!(read_folder(folder.path()), Files::new());
+}
+
+fn archive_with_symlink(name: &str, target: &str, other_file: &str) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    writer.add_symlink(name, target, options).unwrap();
+    writer.start_file(other_file, options).unwrap();
+    writer.write_all(b"content").unwrap();
+    writer.finish().unwrap().into_inner()
+}
+
+#[test]
+fn symlinks_cannot_lead_out_of_the_target_folder() {
+    for (name, target, other_file) in [
+        ("link", "../outside", "file"),
+        ("link", "/etc", "file"),
+        ("link", "folder", "link/file"),
+    ] {
+        let bytes = archive_with_symlink(name, target, other_file);
+        let folder = tempfile::tempdir().unwrap();
+        let result = Extractor::new().extract(&Archive::from_bytes(bytes).unwrap(), folder.path());
+        assert!(
+            matches!(result, Err(Error::UnsafePath(_))),
+            "{name} -> {target}"
+        );
+    }
+}
+
+#[test]
+fn symlinks_are_created_or_reported_as_a_warning() {
+    let bytes = archive_with_symlink("link", "file", "file");
+    let folder = tempfile::tempdir().unwrap();
+    let summary = Extractor::new()
+        .extract(&Archive::from_bytes(bytes).unwrap(), folder.path())
+        .unwrap();
+    assert_eq!(summary.symlinks + summary.warnings.len() as u64, 1);
+    if summary.symlinks == 1 {
+        assert_eq!(fs::read(folder.path().join("link")).unwrap(), b"content");
+    }
+}
+
+#[test]
+fn modification_times_and_folders_survive_a_round_trip() {
+    let source = tempfile::tempdir().unwrap();
+    let time: SystemTime = UNIX_EPOCH + Duration::from_secs(1_500_000_001);
+    let input = source.path().join("input");
+    fs::create_dir_all(input.join("empty folder")).unwrap();
+    fs::write(input.join("file"), "content").unwrap();
+    fs::File::options()
+        .write(true)
+        .open(input.join("file"))
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
+    open_folder(&input.join("empty folder"))
+        .and_then(|folder| folder.set_modified(time))
+        .unwrap();
+
+    let archive = source.path().join("a.zip");
+    crate::compress([&input], &archive).unwrap();
+    let output: PathBuf = source.path().join("output");
+    let summary = extract(&archive, &output).unwrap();
+    assert_eq!((summary.files, summary.directories), (1, 2));
+    for name in ["input/file", "input/empty folder"] {
+        let modified = fs::metadata(output.join(name)).unwrap().modified().unwrap();
+        assert_eq!(modified, time, "{name}");
+    }
+}
+
+#[test]
+fn limits_are_checked_before_anything_is_written() {
+    let bytes = packed_by_us(&varied_files(), Level::default());
+    let archive = Archive::from_bytes(bytes).unwrap();
+    for extractor in [
+        Extractor::new().max_total_bytes(MIB as u64),
+        Extractor::new().max_entries(10),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let result = extractor.extract(&archive, folder.path());
+        assert!(matches!(result, Err(Error::LimitExceeded { .. })));
+        assert_eq!(read_folder(folder.path()), Files::new());
+    }
+}
+
+#[test]
+fn filters_choose_what_is_extracted() {
+    let bytes = packed_by_us(&varied_files(), Level::default());
+    let folder = tempfile::tempdir().unwrap();
+    Extractor::new()
+        .include("many")
+        .exclude("*5.txt")
+        .extract(&Archive::from_bytes(bytes).unwrap(), folder.path())
+        .unwrap();
+    let files = read_folder(folder.path());
+    assert_eq!(files.len(), 180);
+    assert!(files.keys().all(|name| name.starts_with("many/")));
+}
+
+#[test]
+fn cancelling_stops_and_leaves_no_unfinished_files() {
+    let files = Files::from([("text".to_owned(), repetitive_text(30 * MIB))]);
+    for bytes in [
+        packed_by_us(&files, Level::default()),
+        packed_by_the_zip_crate(&files),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let cancel = CancelToken::new();
+        let result = Extractor::new()
+            .cancel_with(&cancel)
+            .on_progress(|_| cancel.cancel())
+            .extract(&Archive::from_bytes(bytes).unwrap(), folder.path());
+        assert!(matches!(result, Err(Error::Cancelled)));
+        assert_eq!(read_folder(folder.path()), Files::new());
+    }
+}
+
+#[test]
+fn other_files_are_not_mistaken_for_archives() {
+    for bytes in [Vec::new(), b"hello".to_vec(), random_bytes(100_000)] {
+        assert!(matches!(
+            Archive::from_bytes(bytes),
+            Err(Error::Format(FormatError::NotAZip))
+        ));
+    }
+}

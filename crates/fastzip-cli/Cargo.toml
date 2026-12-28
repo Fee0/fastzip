@@ -1,0 +1,16 @@
+[package]
+name = "fastzip-cli"
+description = "Fast parallel zip and unzip"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "fastzip"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+fastzip-core = { path = "../fastzip-core" }

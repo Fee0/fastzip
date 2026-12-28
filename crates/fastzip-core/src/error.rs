@@ -1,0 +1,84 @@
+use std::io;
+use std::ops::Range;
+use std::path::{Path, PathBuf};
+
+use crate::{FormatError, Method};
+
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum Error {
+    #[error("cannot {action} '{}': {source}", path.display())]
+    Io {
+        action: Action,
+        path: PathBuf,
+        source: io::Error,
+    },
+    #[error("cannot write the archive: {0}")]
+    Output(#[source] io::Error),
+    #[error("'{}' already exists", .0.display())]
+    AlreadyExists(PathBuf),
+    #[error("'{}' became shorter while it was being compressed", .0.display())]
+    ChangedWhileReading(PathBuf),
+    #[error("cannot use '{0}' as a name in the archive")]
+    UnsupportedName(String),
+    #[error("two inputs have the same name in the archive: '{0}'")]
+    DuplicateName(String),
+    #[error("there is nothing to compress")]
+    NothingToCompress,
+    #[error("the compression level must be between 0 and 9, not {0}")]
+    InvalidLevel(u8),
+    #[error("'{0}' would be extracted outside the target folder or is not a valid file name here")]
+    UnsafePath(String),
+    #[error("'{name}' is damaged between bytes {} and {}", bytes.start, bytes.end)]
+    DamagedContent { name: String, bytes: Range<u64> },
+    #[error("'{0}' is encrypted, which is not supported")]
+    Encrypted(String),
+    #[error("'{name}' uses unsupported compression ({method:?})")]
+    UnsupportedMethod { name: String, method: Method },
+    #[error("there is no '{0}' in the archive")]
+    NoSuchEntry(String),
+    #[error("the archive holds {actual} {what}, more than the limit of {limit}")]
+    LimitExceeded {
+        what: &'static str,
+        actual: u64,
+        limit: u64,
+    },
+    #[error(transparent)]
+    Format(#[from] FormatError),
+    #[error("cancelled")]
+    Cancelled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Action {
+    Read,
+    Create,
+    Write,
+    List,
+}
+
+impl std::fmt::Display for Action {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Read => "read",
+            Self::Create => "create",
+            Self::Write => "write",
+            Self::List => "list",
+        })
+    }
+}
+
+pub(crate) trait IoContext<T> {
+    fn during(self, action: Action, path: &Path) -> Result<T, Error>;
+}
+
+impl<T> IoContext<T> for io::Result<T> {
+    fn during(self, action: Action, path: &Path) -> Result<T, Error> {
+        self.map_err(|source| Error::Io {
+            action,
+            path: path.to_path_buf(),
+            source,
+        })
+    }
+}

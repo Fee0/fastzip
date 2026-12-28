@@ -1,0 +1,81 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Event<'a> {
+    Started { total_bytes: u64 },
+    Advanced { done_bytes: u64, entry: &'a str },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Warning {
+    SkippedArchiveItself(PathBuf),
+    SkippedSpecialFile(PathBuf),
+    SymlinkNotCreated(PathBuf),
+}
+
+impl std::fmt::Display for Warning {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SkippedArchiveItself(path) => {
+                write!(f, "skipped '{}': it is the archive itself", path.display())
+            }
+            Self::SkippedSpecialFile(path) => {
+                write!(f, "skipped '{}': not a regular file", path.display())
+            }
+            Self::SymlinkNotCreated(path) => write!(
+                f,
+                "skipped '{}': this system did not allow creating the symlink",
+                path.display()
+            ),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CancelToken {
+    is_cancelled: Arc<AtomicBool>,
+}
+
+impl CancelToken {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn cancel(&self) {
+        self.is_cancelled.store(true, Ordering::Relaxed);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.is_cancelled.load(Ordering::Relaxed)
+    }
+}
+
+pub(crate) type EventHandler<'h> = Box<dyn Fn(Event<'_>) + Send + Sync + 'h>;
+
+pub(crate) struct Progress<'a> {
+    handler: Option<&'a EventHandler<'a>>,
+    done_bytes: AtomicU64,
+}
+
+impl<'a> Progress<'a> {
+    pub(crate) fn start(handler: Option<&'a EventHandler<'a>>, total_bytes: u64) -> Self {
+        if let Some(handler) = handler {
+            handler(Event::Started { total_bytes });
+        }
+        Self {
+            handler,
+            done_bytes: AtomicU64::new(0),
+        }
+    }
+
+    pub(crate) fn advance(&self, bytes: u64, entry: &str) {
+        if let Some(handler) = self.handler {
+            let done_bytes = self.done_bytes.fetch_add(bytes, Ordering::Relaxed) + bytes;
+            handler(Event::Advanced { done_bytes, entry });
+        }
+    }
+}

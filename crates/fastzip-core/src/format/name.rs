@@ -1,0 +1,106 @@
+use std::path::{Component, Path};
+
+use crate::Error;
+
+const MAX_NAME_LEN: usize = u16::MAX as usize;
+const FIRST_NON_ASCII: u8 = 0x80;
+const CP437_UPPER_HALF: [char; 128] = [
+    'Ç', 'ü', 'é', 'â', 'ä', 'à', 'å', 'ç', 'ê', 'ë', 'è', 'ï', 'î', 'ì', 'Ä', 'Å', 'É', 'æ', 'Æ',
+    'ô', 'ö', 'ò', 'û', 'ù', 'ÿ', 'Ö', 'Ü', '¢', '£', '¥', '₧', 'ƒ', 'á', 'í', 'ó', 'ú', 'ñ', 'Ñ',
+    'ª', 'º', '¿', '⌐', '¬', '½', '¼', '¡', '«', '»', '░', '▒', '▓', '│', '┤', '╡', '╢', '╖', '╕',
+    '╣', '║', '╗', '╝', '╜', '╛', '┐', '└', '┴', '┬', '├', '─', '┼', '╞', '╟', '╚', '╔', '╩', '╦',
+    '╠', '═', '╬', '╧', '╨', '╤', '╥', '╙', '╘', '╒', '╓', '╫', '╪', '┘', '┌', '█', '▄', '▌', '▐',
+    '▀', 'α', 'ß', 'Γ', 'π', 'Σ', 'σ', 'µ', 'τ', 'Φ', 'Θ', 'Ω', 'δ', '∞', 'φ', 'ε', '∩', '≡', '±',
+    '≥', '≤', '⌠', '⌡', '÷', '≈', '°', '∙', '·', '√', 'ⁿ', '²', '■', '\u{a0}',
+];
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct EntryName(String);
+
+impl EntryName {
+    pub(crate) fn from_relative_path(path: &Path) -> Result<Self, Error> {
+        let mut name = String::new();
+        for component in path.components() {
+            let Component::Normal(part) = component else {
+                return Err(Error::UnsupportedName(path.display().to_string()));
+            };
+            if !name.is_empty() {
+                name.push('/');
+            }
+            name.push_str(
+                part.to_str()
+                    .ok_or_else(|| Error::UnsupportedName(path.display().to_string()))?,
+            );
+        }
+        Self::checked(name)
+    }
+
+    pub(crate) fn from_user(name: &str) -> Result<Self, Error> {
+        Self::from_relative_path(Path::new(name))
+    }
+
+    pub(crate) fn child_of(folder: Option<&Self>, file_name: &str) -> Result<Self, Error> {
+        Self::checked(match folder {
+            Some(folder) => format!("{}/{file_name}", folder.0),
+            None => file_name.to_owned(),
+        })
+    }
+
+    fn checked(name: String) -> Result<Self, Error> {
+        if name.is_empty() || name.len() >= MAX_NAME_LEN {
+            return Err(Error::UnsupportedName(name));
+        }
+        Ok(Self(name))
+    }
+
+    pub(crate) fn into_directory(mut self) -> Self {
+        self.0.push('/');
+        self
+    }
+
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+pub(super) fn decode(bytes: &[u8], is_marked_utf8: bool) -> String {
+    match std::str::from_utf8(bytes) {
+        Ok(name) if is_marked_utf8 || name.is_ascii() => name.to_owned(),
+        _ if is_marked_utf8 => String::from_utf8_lossy(bytes).into_owned(),
+        _ => bytes.iter().map(|&byte| decode_cp437(byte)).collect(),
+    }
+}
+
+fn decode_cp437(byte: u8) -> char {
+    match byte.checked_sub(FIRST_NON_ASCII) {
+        Some(index) => CP437_UPPER_HALF[usize::from(index)],
+        None => char::from(byte),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_that_could_leave_the_target_folder_are_refused() {
+        for name in ["", "../up", "/root", "a/../../b"] {
+            assert!(EntryName::from_user(name).is_err(), "{name}");
+        }
+    }
+
+    #[test]
+    fn separators_become_forward_slashes() {
+        let path = Path::new("a").join("b").join("c.txt");
+        assert_eq!(
+            EntryName::from_relative_path(&path).unwrap().as_str(),
+            "a/b/c.txt"
+        );
+    }
+
+    #[test]
+    fn old_dos_names_are_read_as_cp437() {
+        assert_eq!(decode(b"\x81ber.txt", false), "über.txt");
+        assert_eq!(decode("über.txt".as_bytes(), true), "über.txt");
+    }
+}

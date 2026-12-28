@@ -1,0 +1,9 @@
+[package]
+name = "bench-fastzip"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../harness" }
+fastzip-core = { path = "../../../crates/fastzip-core" }
+rayon = "1"
+[workspace]
