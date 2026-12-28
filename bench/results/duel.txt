@@ -1,6 +1,9 @@
-source: 35 rounds, median ms (best): fastzip 1929 (396), piz+rayon 1799 (482), ripzip 1749 (488)
-  fastzip against piz+rayon: 0.93x, 95% interval 0.85 to 1.42
-  fastzip against ripzip: 0.91x, 95% interval 0.79 to 1.08
+source: 48 rounds, 8 s pause, median ms (best): fastzip 1244 (395), piz+rayon 1649 (462), ripzip 1326 (493)
+  fastzip against piz+rayon: 1.33x, 95% interval 1.14 to 1.57
+  fastzip against ripzip: 1.07x, 95% interval 0.79 to 1.30
+source: 56 rounds, 0 s pause, median ms (best): fastzip 1944 (390), piz+rayon 1825 (462), ripzip 1820 (483)
+  fastzip against piz+rayon: 0.94x, 95% interval 0.86 to 0.99
+  fastzip against ripzip: 0.94x, 95% interval 0.87 to 1.04
 tiny: 20 rounds, median ms (best): fastzip 812 (576), piz+rayon 889 (641), ripzip 971 (690)
   fastzip against piz+rayon: 1.10x, 95% interval 0.96 to 1.25
   fastzip against ripzip: 1.20x, 95% interval 1.04 to 1.34

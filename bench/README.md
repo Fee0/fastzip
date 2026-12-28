@@ -13,7 +13,7 @@ More scripts, all for fastzip itself:
 | Script | What it does |
 |---|---|
 | `compare.py` | fastzip and its best rival libraries, taking turns in random order; the fairest speed comparison |
-| `duel.py <set> <rounds>` | unzipping to disk against `piz` and `ripzip` over many paired rounds, with an interval |
+| `duel.py <set> <rounds> [minutes] [pause]` | unzipping to disk against `piz` and `ripzip` over many paired rounds, with an interval |
 | `tools.py <zipflare.exe>` | whole programs: fastzip, Zipflare and 7-Zip |
 | `levels.py <zipflare.exe>` | speed and size at the fastest, default and smallest level |
 | `linux.sh` | fastzip and pigz on Linux |
@@ -40,16 +40,17 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
 
 ## Where fastzip stands (2026-12-28)
 
-- **Libraries, Windows:** ahead of the best rival in 54 of 56 cases, roughly even in the other two. The closest lead is
-  1.5%, reading `incompressible` in memory on all threads.
-- **Roughly even:** unzipping `source` and `tiny` to disk on all threads. The drive stalls for up to 2 s at a time, for every
-  library, so single runs vary up to tenfold and the two scripts disagree. `duel.py` has more rounds (`results/duel.txt`):
+- **Libraries, Windows:** ahead of the best rival in 54 of 56 cases. The closest lead is 1.5%, reading `incompressible` in
+  memory on all threads. The other two, unzipping `source` and `tiny` to disk on all threads, are decided by drive stalls of
+  up to 2 s that hit every library, so `duel.py` measures them over many rounds (`results/duel.txt`, `results/duel.jsonl`):
 
-  | Set | `compare.py`, 4 rounds | `duel.py` against `piz` | `duel.py` against `ripzip` |
-  |---|---:|---:|---:|
-  | `source` | 1.02x | 0.93x (95% interval 0.85 to 1.42) | 0.91x (0.79 to 1.08) |
-  | `tiny` | 0.88x | 1.10x (0.96 to 1.25) | 1.20x (1.04 to 1.34) |
+  | Set | Conditions | Against `piz` | Against `ripzip` |
+  |---|---|---:|---:|
+  | `source` | 8 s pause before each program, 48 rounds | 1.33x (95% interval 1.14 to 1.57) | 1.07x (0.79 to 1.30) |
+  | `source` | no pause, 56 rounds | 0.94x (0.86 to 0.99) | 0.94x (0.87 to 1.04) |
+  | `tiny` | no pause, 20 rounds | 1.10x (0.96 to 1.25) | 1.20x (1.04 to 1.34) |
 
+- **Behind in one case:** `source` without pauses, by about 6%.
   `source` was at 0.58x `ripzip` while threads took neighbouring batches of 64 files. Batches of 8 from 16 distant parts of
   the archive fixed most of that. Fewer threads, not reserving file sizes and another access mode made no difference.
 - **Timestamps:** fastzip restores them only on request, like every library here. `fastzip[timestamps]` measures that.
