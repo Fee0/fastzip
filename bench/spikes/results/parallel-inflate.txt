@@ -1,0 +1,42 @@
+enwik8: 100 MB, one thread 1369 MB/s
+   1 threads, pieces of 256 / 512 / 1024 KiB:   228 (0.17x)    253 (0.18x)    300 (0.22x)
+   4 threads, pieces of 256 / 512 / 1024 KiB:   684 (0.50x)    798 (0.58x)   1012 (0.74x)
+   8 threads, pieces of 256 / 512 / 1024 KiB:  1260 (0.92x)   1083 (0.79x)   1241 (0.91x)
+  16 threads, pieces of 256 / 512 / 1024 KiB:  1213 (0.89x)   1558 (1.14x)   1776 (1.30x)
+  8 threads, 512 KiB: 71 pieces, 0 redone, second run over 99% of the output, 19.0% gaps; ms: find 5.3, decode 38.0, chain 5.0, fill 38.1
+mozilla: 51 MB, one thread 1122 MB/s
+   1 threads, pieces of 256 / 512 / 1024 KiB:   318 (0.28x)    446 (0.40x)    521 (0.46x)
+   4 threads, pieces of 256 / 512 / 1024 KiB:   782 (0.70x)   1414 (1.26x)   1724 (1.54x)
+   8 threads, pieces of 256 / 512 / 1024 KiB:  1476 (1.32x)   1278 (1.14x)   1536 (1.37x)
+  16 threads, pieces of 256 / 512 / 1024 KiB:  1215 (1.08x)   1693 (1.51x)   2171 (1.94x)
+  8 threads, 512 KiB: 37 pieces, 0 redone, second run over 37% of the output, 6.9% gaps; ms: find 2.0, decode 24.0, chain 2.1, fill 10.3
+webster: 41 MB, one thread 1605 MB/s
+   1 threads, pieces of 256 / 512 / 1024 KiB:   229 (0.14x)    248 (0.15x)    284 (0.18x)
+   4 threads, pieces of 256 / 512 / 1024 KiB:   669 (0.42x)    906 (0.56x)    947 (0.59x)
+   8 threads, pieces of 256 / 512 / 1024 KiB:  1125 (0.70x)    742 (0.46x)    755 (0.47x)
+  16 threads, pieces of 256 / 512 / 1024 KiB:   860 (0.54x)   1290 (0.80x)   1121 (0.70x)
+  8 threads, 512 KiB: 24 pieces, 0 redone, second run over 96% of the output, 45.4% gaps; ms: find 2.5, decode 20.7, chain 4.0, fill 27.5
+nci: 34 MB, one thread 3232 MB/s
+   1 threads, pieces of 256 / 512 / 1024 KiB:   283 (0.09x)    338 (0.10x)    410 (0.13x)
+   4 threads, pieces of 256 / 512 / 1024 KiB:   706 (0.22x)    878 (0.27x)    767 (0.24x)
+   8 threads, pieces of 256 / 512 / 1024 KiB:   902 (0.28x)    720 (0.22x)    528 (0.16x)
+  16 threads, pieces of 256 / 512 / 1024 KiB:   855 (0.26x)    902 (0.28x)    740 (0.23x)
+  8 threads, 512 KiB: 6 pieces, 0 redone, second run over 83% of the output, 66.4% gaps; ms: find 1.2, decode 9.4, chain 0.9, fill 37.6
+app-0.log: 17 MB, one thread 2385 MB/s
+   1 threads, pieces of 256 / 512 / 1024 KiB:   253 (0.11x)    258 (0.11x)    388 (0.16x)
+   4 threads, pieces of 256 / 512 / 1024 KiB:   481 (0.20x)    528 (0.22x)    452 (0.19x)
+   8 threads, pieces of 256 / 512 / 1024 KiB:   627 (0.26x)    437 (0.18x)    394 (0.17x)
+  16 threads, pieces of 256 / 512 / 1024 KiB:   596 (0.25x)    591 (0.25x)    478 (0.20x)
+  8 threads, 512 KiB: 5 pieces, 0 redone, second run over 75% of the output, 66.2% gaps; ms: find 1.5, decode 7.6, chain 0.8, fill 27.7
+python.tgz: 29 MB, one thread 2345 MB/s
+   1 threads, pieces of 256 / 512 / 1024 KiB:   159 (0.07x)    187 (0.08x)    168 (0.07x)
+   4 threads, pieces of 256 / 512 / 1024 KiB:   264 (0.11x)    246 (0.10x)    206 (0.09x)
+   8 threads, pieces of 256 / 512 / 1024 KiB:   309 (0.13x)    290 (0.12x)    249 (0.11x)
+  16 threads, pieces of 256 / 512 / 1024 KiB:   316 (0.13x)    302 (0.13x)    242 (0.10x)
+  8 threads, 512 KiB: 7 pieces, 49 redone, second run over 2% of the output, 0.0% gaps; ms: find 6.1, decode 15.8, chain 73.0, fill 4.9
+trailer.mp4: 15 MB, one thread 2949 MB/s
+   1 threads, pieces of 256 / 512 / 1024 KiB:   116 (0.04x)    129 (0.04x)    171 (0.06x)
+   4 threads, pieces of 256 / 512 / 1024 KiB:   312 (0.11x)    427 (0.14x)    545 (0.18x)
+   8 threads, pieces of 256 / 512 / 1024 KiB:   619 (0.21x)    375 (0.13x)    380 (0.13x)
+  16 threads, pieces of 256 / 512 / 1024 KiB:   432 (0.15x)    573 (0.19x)    695 (0.24x)
+  8 threads, 512 KiB: 12 pieces, 0 redone, second run over 9% of the output, 0.0% gaps; ms: find 35.0, decode 3.2, chain 0.1, fill 1.7

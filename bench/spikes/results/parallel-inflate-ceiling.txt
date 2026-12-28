@@ -1,0 +1,12 @@
+in memory foreign -t1      median   878 MB/s  best   979
+in memory foreign -t16     median   755 MB/s  best   812
+in memory foreign -t4      median   802 MB/s  best   931
+in memory own -t1          median   710 MB/s  best   818
+in memory own -t16         median  2020 MB/s  best  2148
+in memory own -t4          median  1468 MB/s  best  1668
+to disk foreign -t1        median   669 MB/s  best   771
+to disk foreign -t16       median   811 MB/s  best   902
+to disk foreign -t4        median   787 MB/s  best   920
+to disk own -t1            median   611 MB/s  best   725
+to disk own -t16           median  1062 MB/s  best  1152
+to disk own -t4            median  1020 MB/s  best  1316
