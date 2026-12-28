@@ -1,0 +1,16 @@
+one piece after the other, 1 threads             351.6 ms (best  344.5)   2982 MB/s
+full length first (fastzip now), 1 threads       369.5 ms (best  349.4)   2838 MB/s
+full length first (fastzip now), 2 threads       376.7 ms (best  352.8)   2784 MB/s
+full length first (fastzip now), 4 threads       382.3 ms (best  378.9)   2743 MB/s
+full length first (fastzip now), 8 threads       390.1 ms (best  380.4)   2688 MB/s
+growing, 4 threads                               370.1 ms (best  369.0)   2834 MB/s
+space reserved, growing, 1 threads               351.8 ms (best  348.5)   2980 MB/s
+space reserved, growing, 4 threads               363.8 ms (best  361.0)   2883 MB/s
+memory-mapped, 1 threads                         702.8 ms (best  692.1)   1492 MB/s
+memory-mapped, 4 threads                         428.8 ms (best  426.8)   2445 MB/s
+memory-mapped, 8 threads                         315.1 ms (best  295.5)   3328 MB/s
+memory-mapped, 16 threads                        274.1 ms (best  269.3)   3826 MB/s
+unbuffered (FILE_FLAG_NO_BUFFERING), 1 threads   521.3 ms (best  516.3)   2011 MB/s
+unbuffered (FILE_FLAG_NO_BUFFERING), 2 threads   643.5 ms (best  585.7)   1629 MB/s
+unbuffered (FILE_FLAG_NO_BUFFERING), 4 threads   648.4 ms (best  615.6)   1617 MB/s
+unbuffered (FILE_FLAG_NO_BUFFERING), 8 threads   751.4 ms (best  733.8)   1395 MB/s

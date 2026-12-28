@@ -4,6 +4,11 @@ version = "0.0.0"
 edition = "2024"
 [dependencies]
 crc-fast = { version = "=1.10.0", default-features = false, features = ["std"] }
+fastzip-core = { path = "../../../crates/fastzip-core" }
+memmap2 = "0.9"
 sirocco = "=0.4.3"
 zip = { version = "9", default-features = false }
 [workspace]
+[profile.release]
+lto = "thin"
+codegen-units = 1

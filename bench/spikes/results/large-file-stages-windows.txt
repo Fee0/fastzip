@@ -1,0 +1,21 @@
+read the archive, 1 MiB at a time                 17.3 ms (best    8.1)   5797 MB/s
+sirocco, all into reused memory                   86.3 ms (best   74.4)   1158 MB/s
+sirocco, all into new memory                     127.5 ms (best  112.7)    785 MB/s
+checksum                                          14.3 ms (best    8.3)   6999 MB/s
+copy 1 MiB pieces                                 15.5 ms (best   12.2)   6442 MB/s
+fastzip verify, archive in memory, 1 threads      91.6 ms (best   72.8)   1091 MB/s
+fastzip verify, archive on disk, 1 threads       100.2 ms (best   79.7)    998 MB/s
+fastzip verify, archive in memory, 2 threads      94.2 ms (best   78.8)   1061 MB/s
+fastzip verify, archive on disk, 2 threads       104.9 ms (best   92.5)    953 MB/s
+fastzip verify, archive in memory, 4 threads      98.0 ms (best   86.6)   1020 MB/s
+fastzip verify, archive on disk, 4 threads       103.6 ms (best   99.2)    966 MB/s
+fastzip verify, archive in memory, 16 threads    107.7 ms (best   89.0)    928 MB/s
+fastzip verify, archive on disk, 16 threads      125.2 ms (best  103.9)    799 MB/s
+program: only --version                           15.4 ms (best   14.0)   6515 MB/s
+program: test enwik8.zip, 1 thread               118.3 ms (best  101.7)    845 MB/s
+fastzip extract to disk, 1 threads               124.3 ms (best  120.4)    805 MB/s
+fastzip extract to disk, 2 threads               100.6 ms (best   98.5)    994 MB/s
+fastzip extract to disk, 3 threads                90.1 ms (best   84.9)   1110 MB/s
+fastzip extract to disk, 4 threads               104.7 ms (best   85.2)    955 MB/s
+fastzip extract to disk, 8 threads                97.3 ms (best   86.9)   1028 MB/s
+fastzip extract to disk, 16 threads              105.9 ms (best  100.0)    944 MB/s

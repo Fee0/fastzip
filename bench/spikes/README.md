@@ -1,6 +1,6 @@
 # fastzip spikes (2026-12-28)
 
-Three experiments done before writing fastzip, and a fourth one after it. Raw output is in `results/`. Speeds are MB/s of uncompressed data.
+Three experiments done before writing fastzip, and two on large files after it. Raw output is in `results/`. Speeds are MB/s of uncompressed data.
 Machine as in [../README.md](../README.md); output went to the Defender-excluded `work/`.
 
     cd codec && CMAKE_GENERATOR=Ninja cargo build --release --ignore-rust-version --target-dir ../../target
@@ -71,7 +71,7 @@ Python, Zipflare, and Explorer's zip code (driven through its COM interface, not
 - So methods cannot be compared on full-size `source` here, and the `source` disk rows in `../results/RESULTS.md` probably
   contain such stalls too.
 
-## 4. One foreign stream on several threads: works, but not worth it
+## 4. One foreign stream on several threads, first version: correct, but too slow
 
     cd parallel-inflate && cargo build --release --target-dir ../../target
     ../../target/release/spike-parallel-inflate ../../corpus 7
@@ -96,6 +96,53 @@ differences to see which bytes come from the real window. This needs no decoder 
 - **Why:** in text, copies of copies reach back to the unknown window for a whole piece, so the second run covers 99% of
   the output and 19 to 66% of all bytes must be filled in. `sirocco` on one thread is hard to beat with that much extra work.
   Files that hardly compress have few dynamic block headers and did worse still.
-- **Little to gain on disk:** fastzip's own archives have independent blocks, so they show the limit. On Windows, `enwik8`
-  went from about 800 to 1,060 MB/s, 1.3x, because writing the file takes over. In memory it was 2.0 against 0.8 GB/s.
-- **Not tried:** a decoder of our own that marks unknown bytes in one run, as `rapidgzip` does. The limit on disk stays.
+- Section 5 improves on this, and shows that the disk is less of a limit than it seemed here.
+
+## 5. One foreign stream on several threads, second version: worth it for large files
+
+    cd large-file && cargo build --release --target-dir ../../target
+    ../../target/release/spike-large-file stages ../../corpus ../../work/large ../../../target/release/fastzip.exe
+    ../../target/release/spike-large-file write ../../corpus ../../work/large 1000 3
+    cd ../parallel-inflate && cargo build --release --target-dir ../../target && python make_big.py <folder>
+    ../../target/release/own-decoder ../../work/pi 5 pmt <folder>/big.zip=big.tar ../../corpus/enwik8.zip=enwik8
+
+**Today's route has little left to gain** (`large-file-stages-*.txt`): decoding `enwik8` takes 86 ms, unpacking it to disk
+90 ms with 3 threads. 16 threads take 106 ms. Starting the program costs 15 ms on Windows, 3 on Linux.
+
+**Writing one large file** (`large-file-write-*.txt`): more threads do not help ordinary writes. 1 GB reaches 2,980 MB/s on
+Windows with one thread, and 3,830 through a mapped file with 16. Linux: 3,760 and 4,690. Unbuffered writing is slower on both.
+
+**Order matters on Windows:** a piece written far past the end so far makes NTFS fill the space before it. Pieces written as
+they finish came to 1,200-1,350 MB/s, written strictly in order to 2,160-2,230. fastzip writes its own archives as they finish too.
+
+Ways to decode, all in a pipeline that fills gaps as soon as the window is known, against one thread in memory (`enwik8`, 16 threads):
+
+| Way | Best |
+|---|---:|
+| First version, section 4 | 1.30x |
+| `tokens`: decode to copy commands in parallel, one thread copies | 1.07x |
+| `markers`: our own decoder, unknown bytes marked in 16-bit values | 1.9x at best, varies a lot |
+| **`pairs`: `sirocco` twice as in section 4, gaps filled through a table** | **1.8-2.0x** |
+
+Our decoder is about four times slower than `sirocco` on one thread, so running `sirocco` twice wins. AVX2 and BMI2 changed little.
+
+`pairs`, 1 MiB pieces, 8 threads, written in order, against today's fastzip to disk (`parallel-inflate-*.txt`):
+
+| File | Ratio | Deflated | In memory | To disk |
+|---|---:|---:|---:|---:|
+| `big.tar`, 418 MB | 3.1 | 135 MB | 2.0-2.1x | **1.72x**, Linux 1.77x |
+| `enwik8`, 100 MB, from Python, 7-Zip and Windows PowerShell | 2.7 | 35-37 MB | 2.0x | 1.2-1.3x, Linux 1.77x |
+| `mozilla`, 51 MB | 2.6 | 19 MB | 3.0x | 1.24x (1.67x with 512 KiB pieces) |
+| `webster`, 41 MB | 3.4 | 12 MB | 1.6x | 0.92x |
+| `nci`, 34 MB | 10.7 | 3 MB | 0.44x | 0.78x |
+| `app-0.log`, 17 MB | 7.6 | 2 MB | 0.20x | 0.55x |
+| `python.tgz`, `trailer.mp4` | 1.0 | 15-29 MB | 0.1-0.2x | 0.2-0.4x |
+
+- Output was byte-identical in every run, for all files, ways, thread counts and piece sizes.
+- **When to use it:** at least 16 MB deflated and a ratio between about 1.5 and 5, with 8 threads. Otherwise today's route.
+  These limits come from only seven files and need checking on others.
+- **Mapped file:** up to 1.9x with 16 threads on Windows, but only 1.5x with 8, and slower than ordered writes on Linux.
+  A write error there is a crash instead of an error value. Not worth it.
+- **With an index from an earlier run** (block starts and 32 KiB each), unpacking in memory reaches 2.7-3.7x with 8 threads and
+  3.8-4.1x with 16. That only helps when the same archive is unpacked again.
+- Kinder than reality: buffers are reused between runs, and the whole output is kept in memory. Not tested: Java's archives.
