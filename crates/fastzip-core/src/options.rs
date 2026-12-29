@@ -2,6 +2,7 @@ use std::num::NonZeroUsize;
 
 use crate::Error;
 use crate::codec::{BlockCompressor, DefaultCompressor, Effort};
+use crate::processors::usable_processors;
 
 const HIGHEST_LEVEL: u8 = 9;
 
@@ -51,7 +52,7 @@ pub enum Threads {
 impl Threads {
     pub(crate) fn count(self) -> usize {
         match self {
-            Self::Auto => std::thread::available_parallelism().map_or(1, NonZeroUsize::get),
+            Self::Auto => usable_processors(),
             Self::Exactly(count) => count.get(),
         }
     }

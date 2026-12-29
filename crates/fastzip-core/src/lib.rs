@@ -11,6 +11,7 @@ mod folder_tree;
 mod format;
 mod naming;
 mod options;
+mod processors;
 mod progress;
 mod resume;
 mod storage;
