@@ -27,7 +27,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 name = "bench-fastzip"
 version = "0.0.0"
 dependencies = [
- "fastzip-core",
+ "fastzip",
  "harness",
  "rayon",
 ]
@@ -163,7 +163,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
-name = "fastzip-core"
+name = "fastzip"
 version = "0.1.0"
 dependencies = [
  "chrono",

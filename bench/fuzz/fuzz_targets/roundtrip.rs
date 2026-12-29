@@ -1,6 +1,6 @@
 //! Compresses anything and reads it back with fastzip and with C libdeflate, across block borders.
 #![no_main]
-use fastzip_core::*;
+use fastzip::*;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|input: (u8, u8, u16, Vec<u8>)| {

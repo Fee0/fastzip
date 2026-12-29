@@ -1,4 +1,4 @@
-use fastzip_core::{Archive, ArchiveReader, Compressor, Entry, Extractor, Input, Threads, Timestamps};
+use fastzip::{Archive, ArchiveReader, Compressor, Entry, Extractor, Input, Threads, Timestamps};
 use harness::*;
 use rayon::prelude::*;
 use std::{num::NonZeroUsize, path::Path};

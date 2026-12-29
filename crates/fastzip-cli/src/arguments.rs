@@ -2,7 +2,7 @@ use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use fastzip_core::{ExistingFiles, Level, Threads};
+use fastzip::{ExistingFiles, Level, Threads};
 
 use crate::report::OutputFormat;
 use crate::text::parse_size;
@@ -76,7 +76,7 @@ pub struct CompressArguments {
 }
 
 impl CompressArguments {
-    pub fn level(&self) -> Result<Level, fastzip_core::Error> {
+    pub fn level(&self) -> Result<Level, fastzip::Error> {
         self.level.map_or(Ok(Level::default()), Level::new)
     }
 }

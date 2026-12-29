@@ -33,11 +33,13 @@ const UNIX_TYPE_FILE: u32 = 0o100_000;
 const UNIX_PERMISSIONS_MASK: u32 = 0o777;
 const LARGEST_DEFLATE_GROWTH_DIVISOR: u64 = 4096;
 
+/// How an entry is compressed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Method {
     Stored,
     Deflated,
+    /// A method that fastzip cannot read, with its number from the ZIP specification.
     Other(u16),
 }
 
@@ -59,6 +61,7 @@ impl Method {
     }
 }
 
+/// What an entry is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum EntryKind {

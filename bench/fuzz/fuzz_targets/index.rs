@@ -1,6 +1,6 @@
 //! Changes our own archives, repairs the index checksum and expects either an error or the right content.
 #![no_main]
-use fastzip_core::*;
+use fastzip::*;
 use libfuzzer_sys::fuzz_target;
 use std::sync::OnceLock;
 

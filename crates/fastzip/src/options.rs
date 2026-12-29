@@ -6,6 +6,7 @@ use crate::processors::usable_processors;
 
 const HIGHEST_LEVEL: u8 = 9;
 
+/// Compression level from 0 (only store) to 9 (smallest). The default is 7.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Level(u8);
 
@@ -41,9 +42,11 @@ impl Default for Level {
     }
 }
 
+/// How many threads to use.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Threads {
+    /// One per processor that this process may use.
     #[default]
     Auto,
     Exactly(NonZeroUsize),
@@ -58,6 +61,7 @@ impl Threads {
     }
 }
 
+/// What to do if a file already exists.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ExistingFiles {
@@ -67,9 +71,11 @@ pub enum ExistingFiles {
     Skip,
 }
 
+/// Whether extracted files get the modification times from the archive.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Timestamps {
+    /// Files get the current time.
     #[default]
     Ignore,
     Restore,

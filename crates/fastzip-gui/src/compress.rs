@@ -1,9 +1,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use fastzip_core::{
-    ExistingFiles, Level, archive_name_from_input, default_archive_name, format_size,
-};
+use fastzip::{ExistingFiles, Level, archive_name_from_input, default_archive_name, format_size};
 use icedcn::theme::text::Muted;
 use icedcn::widget::text::Ellipsis;
 use icedcn::widget::{

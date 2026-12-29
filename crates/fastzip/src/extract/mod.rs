@@ -40,6 +40,7 @@ use worker::{Shared, Worker};
 const FOLDERS_WORTH_A_THREAD: usize = 16;
 const OPEN_PIECES_PER_THREAD: usize = 2;
 
+/// What a finished extraction or check did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ExtractSummary {
@@ -52,6 +53,9 @@ pub struct ExtractSummary {
     pub warnings: Vec<Warning>,
 }
 
+/// Extracts an archive into a folder with the default settings.
+///
+/// Fails if a file already exists. Use [`Extractor`] to change that.
 pub fn extract(
     archive: impl AsRef<Path>,
     folder: impl AsRef<Path>,
@@ -59,6 +63,9 @@ pub fn extract(
     Extractor::new().extract(&Archive::open(archive)?, folder)
 }
 
+/// Extracts and checks archives on several threads.
+///
+/// Entries that would land outside the target folder are refused.
 pub struct Extractor<'h> {
     threads: Threads,
     existing_files: ExistingFiles,
@@ -110,46 +117,55 @@ impl<'h> Extractor<'h> {
         self
     }
 
+    /// What to do with files that already exist. The default is to fail.
     pub fn existing_files(mut self, existing_files: ExistingFiles) -> Self {
         self.existing_files = existing_files;
         self
     }
 
+    /// Whether to restore modification times, which is slower for many small files.
     pub fn timestamps(mut self, timestamps: Timestamps) -> Self {
         self.timestamps = timestamps;
         self
     }
 
+    /// Only extracts the entries with these exact names, and everything inside them if they are folders.
     pub fn only<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
         self.filter.only(names.into_iter().map(Into::into));
         self
     }
 
+    /// Only extracts matching files and folders. Patterns work as in [`Compressor::include`](crate::Compressor::include).
     pub fn include(mut self, pattern: impl Into<String>) -> Self {
         self.filter.include(pattern);
         self
     }
 
+    /// Leaves out matching files and folders, even included ones.
     pub fn exclude(mut self, pattern: impl Into<String>) -> Self {
         self.filter.exclude(pattern);
         self
     }
 
+    /// Refuses archives whose selected files are larger than this in total. Useful against ZIP bombs.
     pub fn max_total_bytes(mut self, limit: u64) -> Self {
         self.max_total_bytes = Some(limit);
         self
     }
 
+    /// Refuses archives with more selected entries than this.
     pub fn max_entries(mut self, limit: u64) -> Self {
         self.max_entries = Some(limit);
         self
     }
 
+    /// Calls the handler with progress updates, possibly from several threads.
     pub fn on_progress(mut self, handler: impl Fn(Event<'_>) + Send + Sync + 'h) -> Self {
         self.on_event = Some(Box::new(handler));
         self
     }
 
+    /// Stops with [`Error::Cancelled`] once the token is cancelled.
     pub fn cancel_with(mut self, token: &CancelToken) -> Self {
         self.cancel = token.clone();
         self
@@ -161,6 +177,9 @@ impl<'h> Extractor<'h> {
         self
     }
 
+    /// Extracts the selected entries into a folder, which is created if needed.
+    ///
+    /// Every checksum is verified. Files whose names clash on this system are numbered, with a [`Warning::Renamed`].
     pub fn extract(
         &self,
         archive: &Archive<'_>,
@@ -204,6 +223,7 @@ impl<'h> Extractor<'h> {
         Ok(summary)
     }
 
+    /// Finds a file that extracting would run into, without writing anything.
     pub fn first_existing(
         &self,
         archive: &Archive<'_>,
@@ -246,6 +266,7 @@ impl<'h> Extractor<'h> {
         Ok((selection, targets))
     }
 
+    /// Decompresses the selected entries and checks them without writing anything.
     pub fn verify(&self, archive: &Archive<'_>) -> Result<ExtractSummary, Error> {
         let started = Instant::now();
         let mut selection = self.select(archive, Purpose::Verify)?;

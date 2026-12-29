@@ -4,6 +4,6 @@ version = "0.0.0"
 edition = "2021"
 [dependencies]
 harness = { path = "../../harness" }
-fastzip-core = { path = "../../../crates/fastzip-core" }
+fastzip = { path = "../../../crates/fastzip" }
 rayon = "1"
 [workspace]

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::{FormatError, Method};
 
+/// Why an operation failed. Can be displayed as text.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
@@ -51,6 +52,7 @@ pub enum Error {
     Cancelled,
 }
 
+/// What was being done when reading or writing failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Action {
@@ -71,6 +73,7 @@ impl std::fmt::Display for Action {
     }
 }
 
+/// Which limit was exceeded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Counted {

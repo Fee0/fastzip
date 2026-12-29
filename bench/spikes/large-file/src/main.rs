@@ -1,6 +1,6 @@
 //! Where does the time go when one large file is unpacked, and what is the fastest way to write one?
 //! Usage: spike-large-file stages <corpus> <work> [fastzip executable] | write <corpus> <work> <MB> [rounds]
-use fastzip_core::{Archive, Extractor, Threads};
+use fastzip::{Archive, Extractor, Threads};
 use std::{fs::{self, File, OpenOptions}, hint::black_box, path::Path, process::Command, sync::atomic::{AtomicUsize, Ordering::Relaxed}, thread, time::{Duration, Instant}};
 
 const PIECE: usize = 1 << 20;

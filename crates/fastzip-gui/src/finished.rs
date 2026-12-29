@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use fastzip_core::{Warning, format_size, format_speed, without_control_characters};
+use fastzip::{Warning, format_size, format_speed, without_control_characters};
 use icedcn::theme::container::Transparent;
 use icedcn::theme::text::Muted;
 use icedcn::theme::{Bg, Fg};

@@ -84,6 +84,7 @@ fn read_file<'b>(
     Ok(buffer)
 }
 
+/// A file, folder or symlink in an archive.
 #[derive(Clone)]
 pub struct Entry(CheckedEntry);
 
@@ -100,10 +101,12 @@ impl fmt::Debug for Entry {
 }
 
 impl Entry {
+    /// The full name in the archive, with `/` between folders.
     pub fn name(&self) -> &str {
         self.0.name()
     }
 
+    /// The last part of the name, without its folders.
     pub fn file_name(&self) -> &str {
         last_component(self.name().trim_end_matches('/'))
     }
@@ -112,6 +115,7 @@ impl Entry {
         self.0.claimed().kind
     }
 
+    /// The size after decompression, as stated by the archive.
     pub fn size(&self) -> u64 {
         self.0.claimed().size.0
     }
@@ -128,6 +132,7 @@ impl Entry {
         self.0.claimed().content.crc32
     }
 
+    /// The modification time, if the archive holds a valid one.
     pub fn modified(&self) -> Option<SystemTime> {
         self.0.claimed().modified.to_system_time()
     }
@@ -187,6 +192,7 @@ impl Entry {
     }
 }
 
+/// An opened archive. It can be shared between threads.
 pub struct Archive<'a> {
     source: Source<'a>,
     file_len: u64,
@@ -207,6 +213,7 @@ impl fmt::Debug for Archive<'_> {
 }
 
 impl Archive<'static> {
+    /// Opens an archive and reads its list of entries, but no content yet.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
         let path = path.as_ref().to_path_buf();
         let file = File::open(&path).during(Action::Read, &path)?;
@@ -215,6 +222,7 @@ impl Archive<'static> {
 }
 
 impl<'a> Archive<'a> {
+    /// Opens an archive that is already in memory.
     pub fn from_bytes(bytes: impl Into<Cow<'a, [u8]>>) -> Result<Self, Error> {
         Self::from_source(Source::Memory(bytes.into()))
     }
@@ -243,14 +251,17 @@ impl<'a> Archive<'a> {
         })
     }
 
+    /// All entries, in the order of the archive.
     pub fn entries(&self) -> &[Entry] {
         &self.entries
     }
 
+    /// The size of the archive itself in bytes.
     pub fn file_len(&self) -> u64 {
         self.file_len
     }
 
+    /// The name of the folder that holds everything, if there is one.
     pub fn only_top_folder(&self) -> Option<&str> {
         let mut top_folders = self
             .entries
@@ -260,6 +271,7 @@ impl<'a> Archive<'a> {
         top_folders.all(|top| top == Some(first)).then_some(first)
     }
 
+    /// Finds an entry by its full name. If several share the name, the last one is returned.
     pub fn entry(&self, name: &str) -> Option<&Entry> {
         let positions = self.positions_by_name.get_or_init(|| {
             self.entries
@@ -271,6 +283,7 @@ impl<'a> Archive<'a> {
         positions.get(name).map(|&position| &self.entries[position])
     }
 
+    /// Reads one entry into memory. For many entries, [`reader`](Self::reader) is faster.
     pub fn read(&self, name: &str) -> Result<Vec<u8>, Error> {
         let entry = self
             .entry(name)
@@ -281,6 +294,7 @@ impl<'a> Archive<'a> {
         Ok(content.to_vec())
     }
 
+    /// A reader that reuses its buffers. Use one per thread.
     pub fn reader(&self) -> ArchiveReader<'_> {
         let idle = self.idle_readers().pop();
         let IdleReader { handle, scratch } = idle.unwrap_or_else(|| IdleReader {
@@ -300,6 +314,7 @@ impl<'a> Archive<'a> {
         self.idle_readers.lock().ignore_poison()
     }
 
+    /// Checks all entries for damage without writing anything.
     pub fn verify(&self) -> Result<ExtractSummary, Error> {
         Extractor::new().verify(self)
     }
@@ -486,6 +501,7 @@ struct IdleReader {
     scratch: Box<Scratch>,
 }
 
+/// Reads entries one after another, reusing its buffers.
 pub struct ArchiveReader<'r> {
     view: ArchiveView<'r>,
     scratch: ManuallyDrop<Box<Scratch>>,
@@ -498,6 +514,7 @@ impl fmt::Debug for ArchiveReader<'_> {
 }
 
 impl ArchiveReader<'_> {
+    /// Reads an entry into the internal buffer and verifies its checksum.
     pub fn read(&mut self, entry: &Entry) -> Result<&[u8], Error> {
         entry.refuse_unsupported()?;
         let scratch = &mut **self.scratch;
@@ -510,6 +527,9 @@ impl ArchiveReader<'_> {
         )
     }
 
+    /// Writes the content of an entry to `output` piece by piece.
+    ///
+    /// The checksum is only known at the end, so `output` may hold damaged data if this fails.
     pub fn read_to(&mut self, entry: &Entry, output: &mut impl Write) -> Result<(), Error> {
         entry.refuse_unsupported()?;
         let scratch = &mut **self.scratch;

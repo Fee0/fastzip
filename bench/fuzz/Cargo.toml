@@ -9,7 +9,7 @@ cargo-fuzz = true
 
 [dependencies]
 crc-fast = { version = "1.10", default-features = false, features = ["std"] }
-fastzip-core = { path = "../../crates/fastzip-core" }
+fastzip = { path = "../../crates/fastzip" }
 libdeflater = "1"
 libfuzzer-sys = "0.4"
 

@@ -1,6 +1,6 @@
 //! Any bytes: opening, reading and verifying must end in a result, never in a panic.
 #![no_main]
-use fastzip_core::*;
+use fastzip::*;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {

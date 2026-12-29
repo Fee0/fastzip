@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use fastzip_core::Input;
+use fastzip::Input;
 use tempfile::TempDir;
 
 pub fn zip<N: Into<String>, C: Into<Vec<u8>>>(
@@ -12,6 +12,6 @@ pub fn zip<N: Into<String>, C: Into<Vec<u8>>>(
     let inputs = files
         .into_iter()
         .map(|(name, content)| Input::memory(name.into(), content.into()));
-    fastzip_core::compress(inputs, &path).unwrap();
+    fastzip::compress(inputs, &path).unwrap();
     path
 }

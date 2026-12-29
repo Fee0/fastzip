@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use fastzip_core::{
+use fastzip::{
     CancelToken, CompressSummary, Compressor, Error, ExistingFiles, ExtractSummary,
     ExtractionFolder, Extractor, Input, Level, Timestamps,
 };

@@ -166,13 +166,13 @@ fn scenes() -> Vec<(&'static str, Scene)> {
 
     let mut extracted = Scene::extracting();
     let folder = extracted.folder.path().join("Holiday photos 2026");
-    let mut summary = fastzip_core::ExtractSummary::default();
+    let mut summary = fastzip::ExtractSummary::default();
     summary.files = 1_234;
     summary.output_bytes = 8_000_000_000;
     summary.elapsed = std::time::Duration::from_millis(6_300);
     summary.skipped_existing = 3;
     summary.warnings = (0..12)
-        .map(|index| fastzip_core::Warning::Renamed {
+        .map(|index| fastzip::Warning::Renamed {
             name: format!("what is this? {index}"),
             path: folder.join(format!("what is this_ {index}")),
         })
@@ -183,7 +183,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
     })));
 
     let mut damaged = Scene::extracting();
-    let error = fastzip_core::Error::DamagedContent {
+    let error = fastzip::Error::DamagedContent {
         name: "originals/raw/2026/summer/a folder with quite a long name indeed/beach.raw"
             .to_owned(),
         bytes: 1_048_576..2_097_152,
@@ -201,7 +201,7 @@ fn scenes() -> Vec<(&'static str, Scene)> {
     std::fs::write(&input, "hello").unwrap();
     compressed.send(Message::Compress(compress::Message::Added(vec![input])));
     compressed.send(Message::Compress(compress::Message::Create));
-    let mut summary = fastzip_core::CompressSummary::default();
+    let mut summary = fastzip::CompressSummary::default();
     summary.files = 1;
     summary.input_bytes = 2_000_000;
     summary.archive_bytes = 700_000;

@@ -35,19 +35,25 @@ const DEFAULT_MEMORY_LIMIT_BYTES: u64 = 256 << 20;
 const LONGEST_KEPT_BUFFER_BYTES: usize = 2 << 20;
 const OPEN_UNITS_PER_THREAD: usize = 4;
 
+/// What a finished compression did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct CompressSummary {
     pub files: u64,
     pub directories: u64,
     pub symlinks: u64,
+    /// Size of all files before compression.
     pub input_bytes: u64,
     pub archive_bytes: u64,
     pub elapsed: Duration,
     pub warnings: Vec<Warning>,
+    /// The archive already existed and [`ExistingFiles::Skip`] was set, so nothing was written.
     pub skipped_existing_archive: bool,
 }
 
+/// Compresses files and folders into a new archive with the default settings.
+///
+/// Fails if the archive already exists. Use [`Compressor`] to change that.
 pub fn compress<'a, I>(inputs: I, archive: impl AsRef<Path>) -> Result<CompressSummary, Error>
 where
     I: IntoIterator,
@@ -56,6 +62,7 @@ where
     Compressor::new().compress(inputs, archive)
 }
 
+/// Creates archives. Large files are split into blocks that are compressed in parallel.
 pub struct Compressor<'h> {
     level: Level,
     threads: Threads,
@@ -107,36 +114,47 @@ impl<'h> Compressor<'h> {
         self
     }
 
+    /// What to do if the archive already exists. The default is to fail.
     pub fn existing_files(mut self, existing_files: ExistingFiles) -> Self {
         self.existing_files = existing_files;
         self
     }
 
+    /// Roughly limits the memory for buffers, 256 MiB by default. A low limit can reduce the number of threads.
     pub fn memory_limit_bytes(mut self, limit: u64) -> Self {
         self.memory_limit_bytes = limit;
         self
     }
 
+    /// Only takes matching files and folders. Can be called several times.
+    ///
+    /// `*` and `?` match within a name, `**` also across folders. A pattern without `/` applies in every folder.
     pub fn include(mut self, pattern: impl Into<String>) -> Self {
         self.filter.include(pattern);
         self
     }
 
+    /// Leaves out matching files and folders, even included ones. Patterns work as in [`include`](Self::include).
     pub fn exclude(mut self, pattern: impl Into<String>) -> Self {
         self.filter.exclude(pattern);
         self
     }
 
+    /// Calls the handler with progress updates, possibly from several threads.
     pub fn on_progress(mut self, handler: impl Fn(Event<'_>) + Send + Sync + 'h) -> Self {
         self.on_event = Some(Box::new(handler));
         self
     }
 
+    /// Stops with [`Error::Cancelled`] once the token is cancelled.
     pub fn cancel_with(mut self, token: &CancelToken) -> Self {
         self.cancel = token.clone();
         self
     }
 
+    /// Compresses files and folders into an archive.
+    ///
+    /// The archive only appears under its name once it is complete.
     pub fn compress<'a, I>(
         &self,
         inputs: I,
@@ -181,6 +199,7 @@ impl<'h> Compressor<'h> {
         Ok(summarize(scan, written, started))
     }
 
+    /// Writes the archive to any writer, such as a `Vec<u8>` or a socket, and returns the writer.
     pub fn compress_to_writer<'a, I, W>(
         &self,
         inputs: I,

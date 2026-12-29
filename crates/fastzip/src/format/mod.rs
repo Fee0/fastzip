@@ -29,6 +29,7 @@ pub(crate) use name::EntryName;
 pub(crate) use quantities::{ArchiveOffset, BlockSize, CompressedLen, UncompressedLen};
 pub(crate) use timestamp::Timestamp;
 
+/// Why a file is not a valid ZIP archive.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum FormatError {

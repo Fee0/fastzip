@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use fastzip_core::{CancelToken, bytes_per_second, format_size};
+use fastzip::{CancelToken, bytes_per_second, format_size};
 use iced::Task;
 use icedcn::theme::text::Muted;
 use icedcn::theme::{Bg, Fg};

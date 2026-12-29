@@ -3,6 +3,7 @@ use std::time::SystemTime;
 
 use crate::{Archive, EntryKind};
 
+/// Identifies a folder in a [`FolderTree`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FolderId(usize);
 
@@ -14,6 +15,7 @@ impl FolderId {
     }
 }
 
+/// A folder with the totals of everything inside it.
 #[derive(Clone, Debug, Default)]
 pub struct Folder {
     name: String,
@@ -39,6 +41,7 @@ impl Folder {
         &self.subfolders
     }
 
+    /// Positions of the files directly in this folder, for [`Archive::entries`].
     pub fn entry_positions(&self) -> &[usize] {
         &self.entry_positions
     }
@@ -55,11 +58,13 @@ impl Folder {
         self.compressed_size
     }
 
+    /// The modification time, if known.
     pub fn modified(&self) -> Option<SystemTime> {
         self.modified
     }
 }
 
+/// The folders of an archive, for browsing it like a file manager.
 #[derive(Clone, Debug)]
 pub struct FolderTree {
     folders: Vec<Folder>,
@@ -113,12 +118,14 @@ impl FolderTree {
         &self.folders[id.0]
     }
 
+    /// The full path of a folder, without a trailing `/`.
     pub fn path(&self, id: FolderId) -> String {
         let mut names: Vec<&str> = self.lineage(id).iter().map(|&(_, name)| name).collect();
         names.remove(0);
         names.join("/")
     }
 
+    /// The folder and all folders above it with their names, starting at the root.
     pub fn lineage(&self, id: FolderId) -> Vec<(FolderId, &str)> {
         let mut lineage: Vec<_> = std::iter::successors(Some(id), |&id| self.folder(id).parent)
             .map(|id| (id, self.folder(id).name()))

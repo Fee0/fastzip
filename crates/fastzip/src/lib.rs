@@ -1,3 +1,23 @@
+//! Fast, parallel ZIP compression and extraction in pure Rust.
+//!
+//! ```no_run
+//! use fastzip::{Archive, Compressor, Extractor, Level};
+//!
+//! fn main() -> Result<(), fastzip::Error> {
+//!     Compressor::new()
+//!         .level(Level::SMALLEST)
+//!         .exclude("target")
+//!         .compress(["my-folder"], "backup.zip")?;
+//!
+//!     let archive = Archive::open("backup.zip")?;
+//!     Extractor::new().extract(&archive, "restored")?;
+//!     Ok(())
+//! }
+//! ```
+//!
+//! [`compress`] and [`extract`] do the same with default settings in one call.
+//! [`Archive`] lists entries and reads them into memory.
+
 mod archive;
 mod buffers;
 mod checksum;

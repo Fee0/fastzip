@@ -4,7 +4,7 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, SecondsFormat};
-use fastzip_core::{Entry, Event, bytes_per_second, format_size, without_control_characters};
+use fastzip::{Entry, Event, bytes_per_second, format_size, without_control_characters};
 use serde::Serialize;
 
 use crate::failure::{Failure, FailureKind};

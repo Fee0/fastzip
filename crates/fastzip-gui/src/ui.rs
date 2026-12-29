@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use chrono::{DateTime, Local};
-use fastzip_core::without_control_characters;
+use fastzip::without_control_characters;
 use iced::Length;
 use iced::widget::slider;
 use icedcn::core::{Color, oklch};

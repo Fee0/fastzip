@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use fastzip_core::Event;
+use fastzip::Event;
 use iced::Task;
 use iced::futures::SinkExt;
 use iced::futures::channel::{mpsc, oneshot};

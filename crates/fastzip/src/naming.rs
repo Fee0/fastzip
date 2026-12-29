@@ -6,6 +6,7 @@ use crate::extract::is_usable_file_name;
 
 pub const ARCHIVE_EXTENSION: &str = "zip";
 
+/// The usual archive name for an input: its own name with `.zip` added.
 pub fn default_archive_name(input: &Path) -> Option<OsString> {
     let absolute = std::path::absolute(input).ok();
     let name = input
@@ -19,6 +20,7 @@ pub fn has_archive_extension(path: &Path) -> bool {
         .is_some_and(|extension| extension.eq_ignore_ascii_case(ARCHIVE_EXTENSION))
 }
 
+/// Turns a typed name into a file name ending in `.zip`, or `None` if it is not valid on this system.
 pub fn archive_name_from_input(typed: &str) -> Option<OsString> {
     let typed = typed.trim();
     let name = if has_archive_extension(Path::new(typed)) {
@@ -44,6 +46,7 @@ fn with_archive_extension(name: &OsStr) -> OsString {
     name
 }
 
+/// Where to extract an archive without nesting a folder of the same name twice.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtractionFolder {
     root: PathBuf,
@@ -58,6 +61,7 @@ impl ExtractionFolder {
         }
     }
 
+    /// A folder named after the archive inside `parent`.
     pub fn suggested_by(archive_path: &Path, archive: &Archive<'_>, parent: &Path) -> Option<Self> {
         archive_path.extension()?;
         let name = archive_path.file_stem()?;
@@ -78,10 +82,12 @@ impl ExtractionFolder {
         Some(Self { root, shown })
     }
 
+    /// The folder to pass to [`Extractor::extract`](crate::Extractor::extract).
     pub fn root(&self) -> &Path {
         &self.root
     }
 
+    /// The folder in which the user will find the files.
     pub fn shown(&self) -> &Path {
         &self.shown
     }

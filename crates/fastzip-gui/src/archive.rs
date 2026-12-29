@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use fastzip_core::{CancelToken, ExistingFiles, ExtractionFolder, FolderId, format_size};
+use fastzip::{CancelToken, ExistingFiles, ExtractionFolder, FolderId, format_size};
 use iced::keyboard::key::Named;
 use iced::keyboard::{Key, Modifiers};
 use iced::widget::operation::{self, Animation, scrollable::AbsoluteOffset};
@@ -828,7 +828,7 @@ fn scroll_list_to(offset: f32) -> Task<Message> {
 }
 
 fn shortened(name: &str) -> String {
-    let name = fastzip_core::without_control_characters(name);
+    let name = fastzip::without_control_characters(name);
     if name.chars().count() <= LONGEST_FOLDER_NAME_IN_PATH {
         return name.into_owned();
     }

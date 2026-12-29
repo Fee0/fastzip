@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use fastzip_core::ARCHIVE_EXTENSION;
+use fastzip::ARCHIVE_EXTENSION;
 use iced::{Task, window};
 use rfd::{AsyncFileDialog, FileHandle};
 

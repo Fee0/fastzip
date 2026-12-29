@@ -1,4 +1,4 @@
-use fastzip_core::{Error, FormatError, without_control_characters};
+use fastzip::{Error, FormatError, without_control_characters};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failure {

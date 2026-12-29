@@ -3,6 +3,7 @@ use std::time::Duration;
 
 const BYTES_PER_UNIT_STEP: f64 = 1000.0;
 
+/// A readable size with decimal units, such as `1.5 MB`.
 pub fn format_size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
     let mut value = bytes as f64;
@@ -18,6 +19,7 @@ pub fn format_size(bytes: u64) -> String {
     }
 }
 
+/// Replaces control characters, so that names from archives are safe to print in a terminal.
 pub fn without_control_characters(text: &str) -> Cow<'_, str> {
     if text.contains(char::is_control) {
         text.replace(char::is_control, "\u{FFFD}").into()
@@ -30,6 +32,7 @@ pub fn bytes_per_second(bytes: u64, elapsed: Duration) -> u64 {
     (bytes as f64 / elapsed.as_secs_f64().max(f64::EPSILON)) as u64
 }
 
+/// A readable speed, such as `1.5 MB/s`.
 pub fn format_speed(bytes: u64, elapsed: Duration) -> String {
     format!("{}/s", format_size(bytes_per_second(bytes, elapsed)))
 }

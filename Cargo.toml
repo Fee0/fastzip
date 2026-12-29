@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
-default-members = ["crates/fastzip-core", "crates/fastzip-cli"]
+default-members = ["crates/fastzip", "crates/fastzip-cli"]
 exclude = ["bench"]
 
 [workspace.package]
@@ -9,7 +9,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT OR Apache-2.0"
-publish = false
+repository = "https://github.com/Fee0/fastzip"
 
 [workspace.dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
@@ -25,7 +25,7 @@ clap = { version = "4", default-features = false, features = [
 crc-fast = { version = "1.10", default-features = false, features = ["std"] }
 ctrlc = { version = "3", default-features = false, features = ["termination"] }
 dirs = { version = "6", default-features = false }
-fastzip-core = { path = "crates/fastzip-core", default-features = false }
+fastzip = { version = "0.1.0", path = "crates/fastzip", default-features = false }
 iced = { version = "0.15.0-dev", default-features = false, features = [
     "crisp",
     "linux-theme-detection",

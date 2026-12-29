@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use fastzip_core::{Archive, Entry, ExtractionFolder, Folder, FolderId, FolderTree};
+use fastzip::{Archive, Entry, ExtractionFolder, Folder, FolderId, FolderTree};
 
 use crate::failure::Failure;
 

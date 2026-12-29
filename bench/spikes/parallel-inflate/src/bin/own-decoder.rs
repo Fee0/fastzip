@@ -8,7 +8,7 @@
 mod shared;
 use crc_fast::{CrcAlgorithm::Crc32IsoHdlc, checksum_combine, crc32_iso_hdlc};
 use shared::*;
-use fastzip_core::{Archive, Extractor, Threads};
+use fastzip::{Archive, Extractor, Threads};
 use std::{fs::{self, File}, io::Read, path::Path, sync::{Condvar, Mutex, OnceLock}, thread, time::Instant};
 
 // Table entries: bits 0-4 code length, 5-7 kind, 8-15 first literal or number of extra bits, 16-31 second literal, base or subtable.

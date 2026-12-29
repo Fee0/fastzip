@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use fastzip_core::{
+use fastzip::{
     Archive, CancelToken, Compressor, EntryKind, ExtractSummary, ExtractionFolder, Extractor,
     Timestamps, Warning, default_archive_name, format_size, format_speed,
 };

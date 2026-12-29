@@ -1,7 +1,7 @@
 use std::fmt;
 use std::process::ExitCode;
 
-use fastzip_core::Error;
+use fastzip::Error;
 
 pub const CANCELLED_EXIT_CODE: u8 = 5;
 

@@ -4,13 +4,21 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use crate::Error;
 
+/// A progress update.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Event<'a> {
-    Started { total_bytes: u64 },
-    Advanced { done_bytes: u64, entry: &'a str },
+    Started {
+        total_bytes: u64,
+    },
+    /// `done_bytes` counts uncompressed bytes. `entry` is one of the files being worked on.
+    Advanced {
+        done_bytes: u64,
+        entry: &'a str,
+    },
 }
 
+/// Something was skipped or changed, but the operation went on. Can be displayed as text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Warning {
@@ -52,6 +60,7 @@ impl std::fmt::Display for Warning {
     }
 }
 
+/// Cancels a running operation from another thread. Clones share the same state.
 #[derive(Clone, Debug, Default)]
 pub struct CancelToken {
     is_cancelled: Arc<AtomicBool>,

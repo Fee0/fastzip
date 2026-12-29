@@ -2,6 +2,9 @@ use std::borrow::Cow;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+/// Something to compress: a path, a path under another name, or content in memory.
+///
+/// Paths convert into it on their own.
 #[derive(Clone)]
 pub struct Input<'a>(pub(super) InputSource<'a>);
 
@@ -19,6 +22,7 @@ pub(super) enum InputSource<'a> {
 }
 
 impl<'a> Input<'a> {
+    /// A file or folder that gets another name in the archive.
     pub fn renamed(path: impl Into<PathBuf>, name: impl Into<String>) -> Self {
         Self(InputSource::RenamedPath {
             path: path.into(),
@@ -26,6 +30,7 @@ impl<'a> Input<'a> {
         })
     }
 
+    /// A file whose content is already in memory.
     pub fn memory(name: impl Into<Cow<'a, str>>, content: impl Into<Cow<'a, [u8]>>) -> Self {
         Self(InputSource::Memory {
             name: name.into(),

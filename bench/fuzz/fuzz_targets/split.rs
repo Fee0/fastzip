@@ -1,6 +1,6 @@
 //! Splits foreign streams into tiny pieces, damaged or not, and expects the same answer as from reading them in one go.
 #![no_main]
-use fastzip_core::*;
+use fastzip::*;
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|input: (u8, u8, u16, Vec<(u8, u16)>, Vec<(u16, u8)>)| {

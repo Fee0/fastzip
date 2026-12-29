@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use fastzip_core::{Timestamps, has_archive_extension};
+use fastzip::{Timestamps, has_archive_extension};
 use iced::keyboard::{self, Key};
 use iced::theme::Mode;
 use iced::{Subscription, Task, system, task, window};

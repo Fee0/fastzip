@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+First release.
+
+- **Library:** compress, extract, list, read and check ZIP archives on all cores, with progress, cancellation, filters and size limits.
+- **Command-line tool:** `compress`, `extract`, `list` and `test`, with optional JSON output.
+- **Desktop app** for Windows, Linux and macOS: browse, search, extract and create archives.
+
+Known limits: only stored and Deflate entries, no encryption. The downloads are not signed, so Windows and macOS may warn when you first open them.

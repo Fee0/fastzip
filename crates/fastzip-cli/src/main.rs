@@ -10,7 +10,7 @@ use clap::Parser;
 use clap::error::ErrorKind;
 
 use arguments::Arguments;
-use fastzip_core::CancelToken;
+use fastzip::CancelToken;
 use report::{OutputFormat, Reporter};
 
 fn main() -> ExitCode {

@@ -45,13 +45,13 @@ Existing files are never replaced unless you pass `--overwrite`. Add `--json` fo
 
 ```toml
 [dependencies]
-fastzip-core = { git = "https://github.com/Fee0/fastzip" }
+fastzip = { git = "https://github.com/Fee0/fastzip" }
 ```
 
 ```rust
-use fastzip_core::{Archive, Compressor, Extractor, Level};
+use fastzip::{Archive, Compressor, Extractor, Level};
 
-fn main() -> Result<(), fastzip_core::Error> {
+fn main() -> Result<(), fastzip::Error> {
     Compressor::new()
         .level(Level::SMALLEST)
         .exclude("target")
@@ -69,7 +69,7 @@ fn main() -> Result<(), fastzip_core::Error> {
 }
 ```
 
-For the defaults, `fastzip_core::compress` and `fastzip_core::extract` do it in one call. Progress events, cancellation, thread count and reading single entries into memory are supported too.
+For the defaults, `fastzip::compress` and `fastzip::extract` do it in one call. Progress events, cancellation, thread count and reading single entries into memory are supported too.
 
 ## Desktop app
 

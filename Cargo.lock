@@ -775,21 +775,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
-name = "fastzip-cli"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "clap",
- "ctrlc",
- "fastzip-core",
- "nix",
- "serde",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "fastzip-core"
+name = "fastzip"
 version = "0.1.0"
 dependencies = [
  "chrono",
@@ -804,12 +790,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "fastzip-cli"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "ctrlc",
+ "fastzip",
+ "nix",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "fastzip-gui"
 version = "0.1.0"
 dependencies = [
  "chrono",
  "dirs",
- "fastzip-core",
+ "fastzip",
  "iced",
  "iced_test",
  "icedcn",
