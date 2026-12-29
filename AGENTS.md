@@ -26,6 +26,8 @@ A parallel ZIP library and command-line tool in pure Rust. Goal: the fastest on 
 
 ## Dependencies
 
+- Every dependency is defined once, in `[workspace.dependencies]` of the root `Cargo.toml`, with `default-features = false` and the features it needs. The packages only say `name.workspace = true`.
+- A plain `cargo build` leaves out the desktop app. Build it with `-p fastzip-gui`.
 - Everything we ship is pure Rust: no C code, including through dependencies.
 - C libraries are allowed only in `bench/`, as references.
 - The one exception is `fastzip-gui` on Linux, where windows need the system's Wayland or X11 libraries. The core and the CLI stay pure Rust everywhere, and so does the app on Windows and macOS.
