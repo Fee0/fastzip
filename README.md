@@ -44,7 +44,7 @@ cargo add fastzip
 ```rust
 use fastzip::{Archive, Compressor, Extractor, Level};
 
-fn main() -> Result<(), fastzip::Error> {
+fn main() -> fastzip::Result<()> {
     Compressor::new()
         .level(Level::SMALLEST)
         .exclude("target")
