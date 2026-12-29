@@ -73,6 +73,17 @@ For the defaults, `fastzip_core::compress` and `fastzip_core::extract` do it in 
 
 ## Desktop app
 
+Open, search and extract archives, or drop files into the window to create a new one.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/open-archive-dark.png">
+  <img src="docs/screenshots/open-archive-light.png" width="49%" alt="An open archive with two folders selected for extraction">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/new-archive-dark.png">
+  <img src="docs/screenshots/new-archive-light.png" width="49%" alt="Creating a new archive from a folder and three files">
+</picture>
+
 Needs Rust 1.95 or newer:
 
 ```sh
