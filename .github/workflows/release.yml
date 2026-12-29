@@ -1,0 +1,73 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build for ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - { platform: windows-x64, runner: windows-2025, extension: .exe }
+          - { platform: linux-x64, runner: ubuntu-22.04 }
+          - { platform: macos-arm64, runner: macos-26 }
+          - { platform: macos-x64, runner: macos-26-intel }
+    env:
+      PACKAGE: fastzip-${{ matrix.platform }}
+      EXTENSION: ${{ matrix.extension }}
+    steps:
+      - name: Check out (v7.0.1)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --locked --release -p fastzip-cli -p fastzip-gui
+      - name: Pack with fastzip itself
+        run: |
+          mkdir "$PACKAGE"
+          cp "target/release/fastzip$EXTENSION" "target/release/fastzip-gui$EXTENSION" README.md LICENSE-MIT LICENSE-APACHE "$PACKAGE"
+          "target/release/fastzip$EXTENSION" compress "$PACKAGE" -o "$PACKAGE.zip" -l 9
+      - name: Unpack with another program and run the result
+        run: |
+          mkdir unpacked
+          if [ "$RUNNER_OS" = Windows ]; then 7z x "$PACKAGE.zip" -ounpacked; else unzip "$PACKAGE.zip" -d unpacked; fi
+          "unpacked/$PACKAGE/fastzip$EXTENSION" --version
+          "unpacked/$PACKAGE/fastzip$EXTENSION" test "$PACKAGE.zip"
+      - name: Keep the package (v7.0.2)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ${{ env.PACKAGE }}
+          path: ${{ env.PACKAGE }}.zip
+          if-no-files-found: error
+
+  draft:
+    name: Draft the release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Get the packages (v8.0.2)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          merge-multiple: true
+      - run: sha256sum fastzip-*.zip > SHA256SUMS
+      - run: gh release create "$TAG" fastzip-*.zip SHA256SUMS --draft --verify-tag --generate-notes --title "$TAG"
