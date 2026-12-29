@@ -12,7 +12,6 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/Fee0/fastzip"
 
 [workspace.dependencies]
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4", default-features = false, features = [
     "color",
     "derive",
@@ -42,6 +41,13 @@ iced_test = { version = "0.15.0-dev", default-features = false }
 icedcn = { git = "https://github.com/airstrike/icedcn", rev = "ac4e16039997eb649f22cb078f00e9d5c32a936b", default-features = false, features = [
     "symbols",
     "vello-cpu",
+] }
+jiff = { version = "1.1", default-features = false, features = [
+    "perf-inline",
+    "std",
+    "tz-system",
+    "tzdb-bundle-platform",
+    "tzdb-zoneinfo",
 ] }
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 nix = { version = "0.32", default-features = false, features = ["signal"] }

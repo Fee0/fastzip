@@ -15,8 +15,8 @@ categories = ["compression", "filesystem"]
 workspace = true
 
 [dependencies]
-chrono.workspace = true
 crc-fast.workspace = true
+jiff.workspace = true
 sirocco.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true

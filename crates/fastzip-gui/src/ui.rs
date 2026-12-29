@@ -1,7 +1,6 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use chrono::{DateTime, Local};
 use fastzip::without_control_characters;
 use iced::Length;
 use iced::widget::slider;
@@ -12,6 +11,8 @@ use icedcn::theme::{Bg, Fg};
 use icedcn::widget::text::{Ellipsis, Wrapping};
 use icedcn::widget::{Text, button, center, column, container, row, text, tooltip};
 use icedcn::{Center, Fill, Size, Theme, View, radius};
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 
 use crate::icon::Icon;
 
@@ -215,9 +216,14 @@ pub fn count(amount: u64, one: &str, many: &str) -> String {
 }
 
 pub fn date_and_time(time: SystemTime) -> String {
-    DateTime::<Local>::from(time)
-        .format("%Y-%m-%d %H:%M")
-        .to_string()
+    Timestamp::try_from(time).map_or_else(
+        |_| String::new(),
+        |time| {
+            time.to_zoned_datetime(TimeZone::system())
+                .strftime("%Y-%m-%d %H:%M")
+                .to_string()
+        },
+    )
 }
 
 pub fn duration(duration: Duration) -> String {

@@ -3,8 +3,9 @@ use std::io::{self, BufWriter, IsTerminal, Write};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, Local, SecondsFormat};
 use fastzip::{Entry, Event, bytes_per_second, format_size, without_control_characters};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
 use serde::Serialize;
 
 use crate::failure::{Failure, FailureKind};
@@ -263,8 +264,9 @@ fn json_line(message: Message<'_>) -> String {
     serde_json::to_string(&line).expect("messages have only text keys")
 }
 
-fn local_time(entry: &Entry) -> Option<DateTime<Local>> {
-    entry.modified().map(DateTime::from)
+fn local_time(entry: &Entry) -> Option<ZonedDateTime> {
+    let modified = Timestamp::try_from(entry.modified()?).ok()?;
+    Some(modified.to_zoned_datetime(TimeZone::system()))
 }
 
 fn entry_as_json(entry: &Entry) -> String {
@@ -272,7 +274,11 @@ fn entry_as_json(entry: &Entry) -> String {
         name: entry.name(),
         size: entry.size(),
         compressed_size: entry.compressed_size(),
-        modified: local_time(entry).map(|time| time.to_rfc3339_opts(SecondsFormat::Secs, false)),
+        modified: local_time(entry).map(|time| {
+            time.timestamp()
+                .display_with_offset(time.offset())
+                .to_string()
+        }),
         encrypted: entry.is_encrypted(),
     })
 }
@@ -282,7 +288,7 @@ fn entry_as_table_row(entry: &Entry) -> String {
         entry.size(),
         entry.compressed_size(),
         local_time(entry).map_or_else(String::new, |time| {
-            time.format("%Y-%m-%d %H:%M").to_string()
+            time.strftime("%Y-%m-%d %H:%M").to_string()
         }),
         without_control_characters(entry.name()),
     )

@@ -778,8 +778,8 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 name = "fastzip"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "crc-fast",
+ "jiff",
  "miniz_oxide 0.9.1",
  "sirocco",
  "tempfile",
@@ -793,10 +793,10 @@ dependencies = [
 name = "fastzip-cli"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "clap",
  "ctrlc",
  "fastzip",
+ "jiff",
  "nix",
  "serde",
  "serde_json",
@@ -807,12 +807,12 @@ dependencies = [
 name = "fastzip-gui"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "dirs",
  "fastzip",
  "iced",
  "iced_test",
  "icedcn",
+ "jiff",
  "rfd",
  "serde",
  "serde_json",
@@ -1503,6 +1503,58 @@ name = "jalali-rs"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "147065e9f27c80f913e1f01a769e684b56ac2741b9e65c5000f4e5df8708ef87"
+
+[[package]]
+name = "jiff"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d5393684dfd5427b4d4082e58d89fcbf1d7ed781ccb099fa4abd2274a77c2ec"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "jiff-tzdb-platform",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "windows-link 0.2.1",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b1f918f02a7e79250969f68b51dd20caaf737427f9d48d66067690338cbce62c"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b59343d353d716f83000dd6cb7aad197cdb44001e4ada78d71f93d4e57bb851b"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.11",
+]
+
+[[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
+name = "jiff-tzdb-platform"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
+dependencies = [
+ "jiff-tzdb",
+]
 
 [[package]]
 name = "jni"
