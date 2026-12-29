@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use fastzip_core::{
-    Archive, CancelToken, Compressor, EntryKind, ExtractSummary, Extractor, Timestamps, Warning,
+    Archive, CancelToken, Compressor, EntryKind, ExtractSummary, ExtractionFolder, Extractor,
+    Timestamps, Warning, default_archive_name, format_size, format_speed,
 };
 
 use crate::arguments::{
@@ -10,7 +11,7 @@ use crate::arguments::{
 };
 use crate::failure::Failure;
 use crate::report::{Reporter, Totals};
-use crate::text::{bytes_per_second, format_size, table_row};
+use crate::text::table_row;
 
 pub fn run(command: Command, reporter: &Reporter, cancel: &CancelToken) -> Result<(), Failure> {
     match command {
@@ -76,7 +77,7 @@ fn extract(
 ) -> Result<(), Failure> {
     let archive = Archive::open(&arguments.archive)?;
     let folder = match &arguments.destination {
-        Some(folder) => Destination::named(folder),
+        Some(folder) => ExtractionFolder::exactly(folder.clone()),
         None => default_folder(&arguments.archive, &archive)?,
     };
     let mut extractor = Extractor::new()
@@ -100,9 +101,9 @@ fn extract(
     if let Some(limit) = arguments.max_entries {
         extractor = extractor.max_entries(limit);
     }
-    let summary = extractor.extract(&archive, &folder.root)?;
+    let summary = extractor.extract(&archive, folder.root())?;
     report_extraction(
-        &format!("{}: extracted", folder.shown.display()),
+        &format!("{}: extracted", folder.shown().display()),
         &summary,
         &archive,
         reporter,
@@ -185,8 +186,8 @@ fn report_warnings(warnings: &[Warning], reporter: &Reporter) {
 }
 
 fn time_and_speed(bytes: u64, elapsed: Duration) -> String {
-    let speed = format_size(bytes_per_second(bytes, elapsed));
-    format!("in {:.2} s ({speed}/s)", elapsed.as_secs_f64())
+    let speed = format_speed(bytes, elapsed);
+    format!("in {:.2} s ({speed})", elapsed.as_secs_f64())
 }
 
 fn default_archive(inputs: &[PathBuf]) -> Result<PathBuf, Failure> {
@@ -195,54 +196,14 @@ fn default_archive(inputs: &[PathBuf]) -> Result<PathBuf, Failure> {
             "several inputs need a name for the archive: add -o NAME.zip",
         ));
     };
-    let absolute = std::path::absolute(input).ok();
-    let name = input
-        .file_name()
-        .or_else(|| absolute.as_deref().and_then(Path::file_name));
-    let Some(name) = name else {
-        return Err(Failure::usage(
-            "this input has no name to use for the archive: add -o NAME.zip",
-        ));
-    };
-    let mut archive = name.to_os_string();
-    archive.push(".zip");
-    Ok(archive.into())
-}
-
-struct Destination {
-    root: PathBuf,
-    shown: PathBuf,
-}
-
-impl Destination {
-    fn named(folder: impl Into<PathBuf>) -> Self {
-        let root = folder.into();
-        Self {
-            shown: root.clone(),
-            root,
-        }
-    }
-}
-
-fn default_folder(path: &Path, archive: &Archive<'_>) -> Result<Destination, Failure> {
-    let named_folder = path
-        .file_stem()
-        .filter(|stem| Path::new(stem).file_name() == Some(*stem))
-        .filter(|stem| !(cfg!(windows) && stem.to_string_lossy().ends_with(' ')));
-    let (Some(folder), Some(_)) = (named_folder, path.extension()) else {
-        return Err(Failure::usage(
-            "this archive's name suggests no folder name: add -d FOLDER",
-        ));
-    };
-    let already_has_that_folder = archive
-        .only_top_folder()
-        .is_some_and(|top| folder.to_str() == Some(top));
-    if already_has_that_folder {
-        Ok(Destination {
-            root: PathBuf::from("."),
-            shown: folder.into(),
+    default_archive_name(input)
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            Failure::usage("this input has no name to use for the archive: add -o NAME.zip")
         })
-    } else {
-        Ok(Destination::named(folder))
-    }
+}
+
+fn default_folder(path: &Path, archive: &Archive<'_>) -> Result<ExtractionFolder, Failure> {
+    ExtractionFolder::suggested_by(path, archive, Path::new(""))
+        .ok_or_else(|| Failure::usage("this archive's name suggests no folder name: add -d FOLDER"))
 }

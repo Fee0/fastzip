@@ -14,6 +14,10 @@ pub(super) fn parent_folder(path: &str) -> Option<&str> {
         .map(|(parent, _)| parent)
 }
 
+pub(super) fn path_components(path: &str) -> impl Iterator<Item = &str> {
+    path.split(std::path::MAIN_SEPARATOR)
+}
+
 impl SafePath {
     pub(super) fn check(name: &str) -> Result<Option<Self>, Error> {
         let refuse = || Err(Error::UnsafePath(name.to_owned()));
@@ -54,12 +58,19 @@ impl SafePath {
         parent_folder(&self.0)
     }
 
-    pub(super) fn components(&self) -> impl Iterator<Item = &str> {
-        self.0.split(std::path::MAIN_SEPARATOR)
-    }
-
     pub(super) fn as_str(&self) -> &str {
         &self.0
+    }
+
+    pub(super) fn numbered(&self, number: u64) -> Self {
+        let name_start = self.parent().map_or(0, |parent| parent.len() + 1);
+        let name = &self.0[name_start..];
+        let stem_len = match name.rfind('.') {
+            None | Some(0) => name.len(),
+            Some(dot) => dot,
+        };
+        let (before, extension) = self.0.split_at(name_start + stem_len);
+        Self(format!("{before} ({number}){extension}"))
     }
 
     pub(super) fn inside(&self, folder: &Path) -> PathBuf {
@@ -88,6 +99,11 @@ impl SafePath {
         }
         parents <= depth
     }
+}
+
+pub(crate) fn is_usable_file_name(name: &str) -> bool {
+    !name.contains(std::path::is_separator)
+        && usable_file_name(name).is_some_and(|usable| usable == name)
 }
 
 #[cfg(windows)]

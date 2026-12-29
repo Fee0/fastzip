@@ -388,86 +388,6 @@ fn links_to_files_and_folders_can_be_overwritten() {
     assert_eq!(fs::read(folder.path().join("link")).unwrap(), b"content");
 }
 
-fn archive_with_same_length_names(contents: [(&str, Vec<u8>); 2], renamed: [&str; 2]) -> Vec<u8> {
-    let names = [contents[0].0.to_owned(), contents[1].0.to_owned()];
-    let mut bytes = packed_by_the_zip_crate(&named_files(contents));
-    for (old, new) in names.iter().zip(renamed) {
-        assert_eq!(old.len(), new.len());
-        while let Some(at) = bytes.windows(old.len()).position(|w| w == old.as_bytes()) {
-            bytes[at..at + old.len()].copy_from_slice(new.as_bytes());
-        }
-    }
-    bytes
-}
-
-#[test]
-fn of_entries_with_the_same_name_the_last_one_is_extracted() {
-    let contents = || {
-        [
-            ("name-1", random_bytes(3 * MIB)),
-            ("name-2", repetitive_text(3 * MIB)),
-        ]
-    };
-    for existing in [
-        ExistingFiles::Fail,
-        ExistingFiles::Skip,
-        ExistingFiles::Overwrite,
-    ] {
-        for _ in 0..5 {
-            let bytes = archive_with_same_length_names(contents(), ["same-n", "same-n"]);
-            let folder = tempfile::tempdir().unwrap();
-            let summary = extract_into(folder.path(), bytes, existing).unwrap();
-            assert_eq!(summary.files, 1);
-            assert!(matches!(
-                summary.warnings[..],
-                [Warning::SkippedSamePath { .. }]
-            ));
-            assert!(
-                read_folder(folder.path()) == named_files([("same-n", repetitive_text(3 * MIB))])
-            );
-        }
-    }
-}
-
-#[test]
-fn names_that_differ_only_in_case_are_never_mixed_up() {
-    let contents = || {
-        [
-            ("name-1", b"first".to_vec()),
-            ("name-2", b"second".to_vec()),
-        ]
-    };
-    let probe = tempfile::tempdir().unwrap();
-    fs::write(probe.path().join("a"), "").unwrap();
-    let ignores_case = probe.path().join("A").exists();
-    for (existing, survivor) in [
-        (ExistingFiles::Fail, None),
-        (ExistingFiles::Skip, Some(("README", b"first".to_vec()))),
-        (
-            ExistingFiles::Overwrite,
-            Some(("readme", b"second".to_vec())),
-        ),
-    ] {
-        let bytes = archive_with_same_length_names(contents(), ["README", "readme"]);
-        let folder = tempfile::tempdir().unwrap();
-        let result = extract_into(folder.path(), bytes, existing);
-        if !ignores_case {
-            assert_eq!(result.unwrap().files, 2);
-            continue;
-        }
-        match survivor {
-            Some(survivor) => {
-                assert_eq!(result.unwrap().files, 1);
-                assert!(read_folder(folder.path()) == named_files([survivor]));
-            }
-            None => {
-                assert!(matches!(result, Err(Error::SamePath { .. })));
-                assert_eq!(read_folder(folder.path()), Files::new());
-            }
-        }
-    }
-}
-
 #[test]
 fn very_long_paths_can_be_compressed_to_and_overwritten() {
     let folder = tempfile::tempdir().unwrap();
@@ -1134,13 +1054,9 @@ fn only_names_that_are_the_same_file_here_count_as_the_same_path() {
         let folder = tempfile::tempdir().unwrap();
         let bytes = packed_by_the_zip_crate(&entries_for(&pair));
         let summary = extract_into(folder.path(), bytes, ExistingFiles::Overwrite).unwrap();
-        assert_eq!(summary.files, expected, "{pair:?}");
+        assert_eq!(summary.files, 2, "{pair:?}");
         assert_eq!(summary.warnings.len() as u64, 2 - expected, "{pair:?}");
-        assert_eq!(
-            read_folder(folder.path()).len() as u64,
-            expected,
-            "{pair:?}"
-        );
+        assert_eq!(read_folder(folder.path()).len(), 2, "{pair:?}");
     }
 }
 
@@ -1195,7 +1111,135 @@ fn a_different_file_in_between_does_not_hide_a_repeated_path() {
     let expected = read_folder(probe.path()).len();
     let folder = tempfile::tempdir().unwrap();
     let summary = extract_into(folder.path(), bytes, ExistingFiles::Overwrite).unwrap();
-    assert_eq!(summary.files as usize, expected);
+    assert_eq!(summary.files as usize, names.len());
     assert_eq!(summary.warnings.len(), names.len() - expected);
-    assert_eq!(read_folder(folder.path()).len(), expected);
+    assert_eq!(read_folder(folder.path()).len(), names.len());
+}
+
+#[test]
+fn only_the_selected_entries_are_extracted() {
+    let files: Files = ["readme.txt", "src/readme.txt", "docs/a/one", "docs/two"]
+        .map(|name| (name.to_owned(), name.as_bytes().to_vec()))
+        .into();
+    let archive = Archive::from_bytes(packed_by_us(&files, Level::default())).unwrap();
+    let folder = TempDir::new().unwrap();
+    Extractor::new()
+        .only(["readme.txt", "docs/a"])
+        .extract(&archive, folder.path())
+        .unwrap();
+    let extracted = read_folder(folder.path());
+    assert!(extracted.keys().eq(["docs/a/one", "readme.txt"]));
+}
+
+#[test]
+fn an_existing_file_is_found_before_anything_is_written() {
+    let files: Files = ["a/one", "a/two", "b/three"]
+        .map(|name| (name.to_owned(), Vec::new()))
+        .into();
+    let archive = Archive::from_bytes(packed_by_us(&files, Level::default())).unwrap();
+    let folder = TempDir::new().unwrap();
+    let extractor = Extractor::new();
+    let first_existing = || extractor.first_existing(&archive, folder.path()).unwrap();
+    assert_eq!(first_existing(), None);
+    let existing = folder.path().join("b").join("three");
+    fs::create_dir(folder.path().join("b")).unwrap();
+    assert_eq!(first_existing(), None);
+    fs::write(&existing, "mine").unwrap();
+    assert_eq!(first_existing(), Some(existing.clone()));
+    let unrelated = Extractor::new().only(["a"]);
+    let found = unrelated.first_existing(&archive, folder.path()).unwrap();
+    assert_eq!(found, None);
+    assert_eq!(fs::read(&existing).unwrap(), b"mine");
+}
+
+fn archive_renaming(files: &[(&str, &str)], old: &str, new: &str) -> Archive<'static> {
+    assert_eq!(old.len(), new.len());
+    let files = files
+        .iter()
+        .map(|&(name, content)| (name.to_owned(), content.into()))
+        .collect();
+    let mut bytes = packed_by_the_zip_crate(&files);
+    for start in 0..bytes.len() - old.len() {
+        if bytes[start..].starts_with(old.as_bytes()) {
+            bytes[start..start + old.len()].copy_from_slice(new.as_bytes());
+        }
+    }
+    Archive::from_bytes(bytes).unwrap()
+}
+
+fn extract_into_new_folder(archive: &Archive<'_>) -> (ExtractSummary, Files) {
+    let folder = TempDir::new().unwrap();
+    let summary = Extractor::new().extract(archive, folder.path()).unwrap();
+    (summary, read_folder(folder.path()))
+}
+
+#[test]
+fn files_with_the_same_name_are_all_kept() {
+    let files = [
+        ("in/one.txt", "1"),
+        ("in/two (2).txt", "2"),
+        ("in/two.txt", "3"),
+    ];
+    let archive = archive_renaming(&files, "in/one.txt", "in/two.txt");
+    let (summary, extracted) = extract_into_new_folder(&archive);
+    assert_eq!(summary.files, 3);
+    assert_eq!(summary.warnings.len(), 1);
+    assert_eq!(extracted["in/two.txt"], b"1");
+    assert_eq!(extracted["in/two (2).txt"], b"2");
+    assert_eq!(extracted["in/two (3).txt"], b"3");
+}
+
+#[test]
+fn a_file_named_like_a_folder_is_kept_beside_it() {
+    let files = [("abc", "file"), ("xyz/inside", "content")];
+    let archive = archive_renaming(&files, "abc", "xyz");
+    let (summary, extracted) = extract_into_new_folder(&archive);
+    assert_eq!(summary.warnings.len(), 1);
+    assert_eq!(extracted["xyz (2)"], b"file");
+    assert_eq!(extracted["xyz/inside"], b"content");
+}
+
+#[test]
+fn renamed_files_are_found_when_they_already_exist() {
+    let archive = archive_renaming(&[("abc", "1"), ("xyz", "2")], "abc", "xyz");
+    let folder = TempDir::new().unwrap();
+    let extractor = Extractor::new();
+    assert_eq!(
+        extractor.first_existing(&archive, folder.path()).unwrap(),
+        None
+    );
+    fs::write(folder.path().join("xyz (2)"), "mine").unwrap();
+    assert_eq!(
+        extractor.first_existing(&archive, folder.path()).unwrap(),
+        Some(folder.path().join("xyz (2)"))
+    );
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+#[test]
+fn names_that_differ_only_in_case_are_all_kept() {
+    let files = Files::from([
+        ("README".to_owned(), b"1".to_vec()),
+        ("readme".to_owned(), b"2".to_vec()),
+        ("Doc".to_owned(), b"3".to_vec()),
+        ("doc/x".to_owned(), b"4".to_vec()),
+    ]);
+    let archive = Archive::from_bytes(packed_by_us(&files, Level::default())).unwrap();
+    let (summary, extracted) = extract_into_new_folder(&archive);
+    assert_eq!((summary.files, extracted.len()), (4, 4));
+    assert_eq!(extracted["readme (2)"], b"2");
+    assert_eq!(extracted["Doc (2)"], b"3");
+}
+
+#[cfg(windows)]
+#[test]
+fn names_made_equal_by_windows_rules_are_all_kept() {
+    let files = Files::from([
+        ("a?".to_owned(), b"1".to_vec()),
+        ("a_".to_owned(), b"2".to_vec()),
+    ]);
+    let archive = Archive::from_bytes(packed_by_the_zip_crate(&files)).unwrap();
+    let (_, extracted) = extract_into_new_folder(&archive);
+    assert_eq!(extracted["a_"], b"1");
+    assert_eq!(extracted["a_ (2)"], b"2");
 }

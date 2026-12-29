@@ -29,8 +29,6 @@ pub enum Error {
     InvalidLevel(u8),
     #[error("'{0}' would be extracted outside the target folder or is not a valid file name here")]
     UnsafePath(String),
-    #[error("'{first}' and '{second}' would be extracted to the same path")]
-    SamePath { first: String, second: String },
     #[error("'{name}' is damaged between bytes {} and {}", bytes.start, bytes.end)]
     DamagedContent { name: String, bytes: Range<u64> },
     #[error("'{0}' does not fit into memory")]

@@ -4,11 +4,11 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, SecondsFormat};
-use fastzip_core::{Entry, Event};
+use fastzip_core::{Entry, Event, bytes_per_second, format_size, without_control_characters};
 use serde::Serialize;
 
 use crate::failure::{Failure, FailureKind};
-use crate::text::{bytes_per_second, format_size, table_row, without_control_characters};
+use crate::text::table_row;
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 const LONGEST_SHOWN_ENTRY: usize = 40;

@@ -19,7 +19,6 @@ pub enum Warning {
     SymlinkNotCreated(PathBuf),
     SkippedUnsafeSymlink { name: String, target: String },
     SymlinkLeavesArchive(PathBuf),
-    SkippedSamePath { name: String, kept: String },
     Renamed { name: String, path: PathBuf },
 }
 
@@ -44,15 +43,6 @@ impl std::fmt::Display for Warning {
                 "the symlink '{}' points to something outside the archive, so extracting will skip it",
                 path.display()
             ),
-            Self::SkippedSamePath { name, kept } if name == kept => {
-                write!(
-                    f,
-                    "skipped an entry named '{name}': the archive holds a later one"
-                )
-            }
-            Self::SkippedSamePath { name, kept } => {
-                write!(f, "skipped '{name}': it has the same path here as '{kept}'")
-            }
             Self::SymlinkNotCreated(path) => write!(
                 f,
                 "skipped '{}': this system did not allow creating the symlink",

@@ -1,10 +1,17 @@
+use std::collections::HashSet;
+
 #[derive(Clone, Debug, Default)]
 pub(crate) struct NameFilter {
+    only: Option<HashSet<String>>,
     include: Vec<String>,
     exclude: Vec<String>,
 }
 
 impl NameFilter {
+    pub(crate) fn only(&mut self, names: impl IntoIterator<Item = String>) {
+        self.only = Some(names.into_iter().collect());
+    }
+
     pub(crate) fn include(&mut self, pattern: impl Into<String>) {
         self.include.push(with_forward_slashes(pattern.into()));
     }
@@ -14,7 +21,16 @@ impl NameFilter {
     }
 
     pub(crate) fn admits(&self, name: &str) -> bool {
-        !self.excludes(name) && (self.include.is_empty() || matches_any(&self.include, name))
+        self.is_selected(name)
+            && !self.excludes(name)
+            && (self.include.is_empty() || matches_any(&self.include, name))
+    }
+
+    fn is_selected(&self, name: &str) -> bool {
+        self.only.as_ref().is_none_or(|only| {
+            name_and_parent_folders(name.trim_end_matches('/'))
+                .any(|candidate| only.contains(candidate))
+        })
     }
 
     pub(crate) fn excludes(&self, name: &str) -> bool {
@@ -50,7 +66,7 @@ fn name_and_parent_folders(name: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-fn last_component(name: &str) -> &str {
+pub(crate) fn last_component(name: &str) -> &str {
     name.rsplit_once('/').map_or(name, |(_, last)| last)
 }
 
@@ -162,6 +178,18 @@ mod tests {
         filter.exclude("photos\\2026\\raw");
         assert!(filter.admits("photos/2026/a.jpg"));
         assert!(!filter.admits("photos/2026/raw/a.jpg"));
+    }
+
+    #[test]
+    fn selected_names_match_exactly_with_their_content() {
+        let mut filter = NameFilter::default();
+        filter.only(["readme.txt".to_owned(), "src/[a]*".to_owned()]);
+        for selected in ["readme.txt", "src/[a]*", "src/[a]*/", "src/[a]*/x/y"] {
+            assert!(filter.admits(selected), "{selected}");
+        }
+        for other in ["src/readme.txt", "src/[a]b", "src", "readme.txt.bak"] {
+            assert!(!filter.admits(other), "{other}");
+        }
     }
 
     #[test]

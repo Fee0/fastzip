@@ -1,9 +1,9 @@
 mod chain;
+mod clash;
 mod large_write;
 mod links;
 mod path;
 mod plan;
-mod same_path;
 mod split_worker;
 mod splitting;
 mod target;
@@ -12,10 +12,11 @@ mod tests;
 mod worker;
 mod write_order;
 
+use std::collections::HashMap;
 use std::fmt;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -30,6 +31,7 @@ use crate::progress::{EventHandler, Progress};
 use crate::sync::IgnorePoison;
 use crate::{CancelToken, Error, Event, ExistingFiles, Threads, Timestamps, Warning};
 use links::{LinkOutcome, LinkTargets, create_link, refuse_links_below_links};
+pub(crate) use path::is_usable_file_name;
 use plan::{Plan, Purpose, SelectedFile, Selection, WorkUnit, total_bytes};
 use splitting::StreamSplitting;
 use target::{Target, TargetFolder};
@@ -118,6 +120,11 @@ impl<'h> Extractor<'h> {
         self
     }
 
+    pub fn only<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        self.filter.only(names.into_iter().map(Into::into));
+        self
+    }
+
     pub fn include(mut self, pattern: impl Into<String>) -> Self {
         self.filter.include(pattern);
         self
@@ -161,10 +168,7 @@ impl<'h> Extractor<'h> {
     ) -> Result<ExtractSummary, Error> {
         let root = folder.as_ref();
         let started = Instant::now();
-        let mut selection = self.select(archive, Purpose::Extract)?;
-        let targets = LinkTargets::read(archive, &selection.symlinks, &self.cancel)?;
-        selection.symlinks.retain(|link| targets.of(link).is_some());
-        let mut warnings = selection.keep_one_entry_per_path(root, self.existing_files)?;
+        let (selection, targets) = self.select_for_writing(archive, root)?;
         let folders = selection.folders()?;
         refuse_links_below_links(&selection.symlinks, root)?;
         fs::create_dir_all(root).during(Action::Create, root)?;
@@ -176,7 +180,7 @@ impl<'h> Extractor<'h> {
         });
         let mut summary = self.run(archive, &selection, &target)?;
         create_folders(root, &selection.without_files(&folders))?;
-        warnings.extend(selection.renamed(root));
+        let mut warnings = selection.renamed(root);
         warnings.extend(targets.warnings.iter().cloned());
         for link in &selection.symlinks {
             self.cancel.check()?;
@@ -198,6 +202,48 @@ impl<'h> Extractor<'h> {
         summary.directories = folders.len() as u64;
         summary.elapsed = started.elapsed();
         Ok(summary)
+    }
+
+    pub fn first_existing(
+        &self,
+        archive: &Archive<'_>,
+        folder: impl AsRef<Path>,
+    ) -> Result<Option<PathBuf>, Error> {
+        let root = folder.as_ref();
+        if !root.exists() {
+            return Ok(None);
+        }
+        let (selection, _) = self.select_for_writing(archive, root)?;
+        let mut folder_exists = HashMap::new();
+        for file in selection.files.iter().chain(&selection.symlinks) {
+            self.cancel.check()?;
+            let path = file.path.inside(root);
+            let folder = path.parent().unwrap_or(root);
+            let is_in_existing_folder = match folder_exists.get(folder) {
+                Some(&exists) => exists,
+                None => {
+                    let exists = folder.exists();
+                    folder_exists.insert(folder.to_path_buf(), exists);
+                    exists
+                }
+            };
+            if is_in_existing_folder && path.symlink_metadata().is_ok() {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
+    }
+
+    fn select_for_writing<'a>(
+        &self,
+        archive: &'a Archive<'_>,
+        root: &Path,
+    ) -> Result<(Selection<'a>, LinkTargets), Error> {
+        let mut selection = self.select(archive, Purpose::Extract)?;
+        let targets = LinkTargets::read(archive, &selection.symlinks, &self.cancel)?;
+        selection.symlinks.retain(|link| targets.of(link).is_some());
+        selection.number_clashing_files(root)?;
+        Ok((selection, targets))
     }
 
     pub fn verify(&self, archive: &Archive<'_>) -> Result<ExtractSummary, Error> {
@@ -334,12 +380,14 @@ fn restore_folder_times(directories: &[SelectedFile<'_>], root: &Path, threads: 
 
 #[cfg(unix)]
 fn restore_folder_permissions(directories: &[SelectedFile<'_>], root: &Path) {
+    use path::path_components;
     use std::cmp::Reverse;
     use std::os::unix::fs::PermissionsExt;
     const PERMISSION_BITS: u32 = 0o777;
 
     let mut deepest_first: Vec<_> = directories.iter().collect();
-    deepest_first.sort_by_key(|directory| Reverse(directory.path.components().count()));
+    deepest_first
+        .sort_by_key(|directory| Reverse(path_components(directory.path.as_str()).count()));
     for directory in deepest_first {
         let path = directory.path.inside(root);
         if let Some(permissions) = directory.entry.unix_permissions()

@@ -65,7 +65,7 @@ impl From<Error> for Failure {
                 FailureKind::UnsupportedFeature
             }
             Error::UnsafePath(_) => FailureKind::UnsafePath,
-            Error::AlreadyExists(_) | Error::SamePath { .. } => FailureKind::DestinationExists,
+            Error::AlreadyExists(_) => FailureKind::DestinationExists,
             Error::Cancelled => FailureKind::Cancelled,
             _ => FailureKind::Failure,
         };
