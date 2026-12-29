@@ -2,7 +2,10 @@ use sirocco::Format;
 use sirocco::deflate::{Encoder, Flush, Level, compress_bound};
 use sirocco::inflate::Decoder;
 
-use super::{BlockCompressor, BlockDecompressor, BlockPosition, CorruptData, Effort, StreamRest};
+use super::{
+    BlockCompressor, BlockDecompressor, BlockPosition, CorruptData, Effort, StreamDecoder,
+    StreamProgress, StreamRest,
+};
 
 const SYNC_FLUSH_LEN: usize = 16;
 const EMPTY_FINAL_BLOCK: [u8; 2] = [0x03, 0x00];
@@ -132,5 +135,41 @@ impl BlockDecompressor for SiroccoDecompressor {
                 };
             }
         }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct SiroccoStreamDecoder {
+    decoder: Box<Decoder>,
+}
+
+impl StreamDecoder for SiroccoStreamDecoder {
+    fn new() -> Self {
+        Self {
+            decoder: Box::new(Decoder::new(Format::Deflate)),
+        }
+    }
+
+    fn decode(
+        &mut self,
+        input: &[u8],
+        rest: StreamRest,
+        output_with_history: &mut [u8],
+    ) -> Result<StreamProgress, CorruptData> {
+        let is_end = rest == StreamRest::Nothing;
+        let progress = self
+            .decoder
+            .decompress(input, output_with_history, is_end)
+            .map_err(|_| CorruptData)?;
+        Ok(StreamProgress {
+            consumed: progress.consumed,
+            produced: progress.output.len(),
+            is_done: progress.done,
+            is_full: progress.full,
+        })
+    }
+
+    fn drop_old_history(&mut self, output_with_history: &mut [u8]) -> usize {
+        self.decoder.make_room(output_with_history)
     }
 }

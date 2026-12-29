@@ -31,4 +31,10 @@ path = "fuzz_targets/roundtrip.rs"
 test = false
 doc = false
 
+[[bin]]
+name = "split"
+path = "fuzz_targets/split.rs"
+test = false
+doc = false
+
 [workspace]

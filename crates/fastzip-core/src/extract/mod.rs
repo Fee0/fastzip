@@ -1,5 +1,8 @@
+mod chain;
 mod path;
 mod plan;
+mod split_worker;
+mod splitting;
 mod target;
 #[cfg(test)]
 mod tests;
@@ -18,10 +21,15 @@ use crate::engine::{Job, QueueLimits, WorkQueue, run_workers};
 use crate::error::{Action, IoContext};
 use crate::filter::NameFilter;
 use crate::progress::{EventHandler, Progress};
+use crate::resume::PieceStarts;
 use crate::{CancelToken, Error, Event, ExistingFiles, Threads, Timestamps, Warning};
-use plan::{Plan, SelectedFile, Selection};
+use chain::SplitStream;
+use plan::{Plan, SelectedFile, Selection, WorkUnit};
+use splitting::StreamSplitting;
 use target::{LargeOutput, Target};
 use worker::{Shared, Tally, Worker};
+
+const OPEN_PIECES_PER_THREAD: usize = 2;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -51,6 +59,7 @@ pub struct Extractor<'h> {
     max_entries: Option<u64>,
     cancel: CancelToken,
     on_event: Option<EventHandler<'h>>,
+    splitting: StreamSplitting,
 }
 
 impl Default for Extractor<'_> {
@@ -70,6 +79,7 @@ impl<'h> Extractor<'h> {
             max_entries: None,
             cancel: CancelToken::new(),
             on_event: None,
+            splitting: StreamSplitting::default(),
         }
     }
 
@@ -115,6 +125,12 @@ impl<'h> Extractor<'h> {
 
     pub fn cancel_with(mut self, token: &CancelToken) -> Self {
         self.cancel = token.clone();
+        self
+    }
+
+    #[cfg(fuzzing)]
+    pub fn split_even_tiny_streams(mut self, piece_output_bytes: u64) -> Self {
+        self.splitting = StreamSplitting::even_tiny_streams(piece_output_bytes);
         self
     }
 
@@ -178,7 +194,12 @@ impl<'h> Extractor<'h> {
         selection: &Selection<'_>,
         target: &Target,
     ) -> Result<ExtractSummary, Error> {
-        let plan = Plan::for_files(archive, &selection.files);
+        let plan = Plan::for_files(
+            archive,
+            &selection.files,
+            &self.splitting,
+            self.threads.count(),
+        );
         let progress = Progress::start(self.on_event.as_ref(), selection.total_bytes());
         let threads = match target {
             Target::Discard => self.threads.count(),
@@ -192,7 +213,10 @@ impl<'h> Extractor<'h> {
         let queue = WorkQueue::new(
             QueueLimits {
                 unit_count: plan.units.len(),
-                max_open_units: usize::MAX,
+                max_open_units: match plan.split_stream {
+                    Some(_) => threads * OPEN_PIECES_PER_THREAD,
+                    None => usize::MAX,
+                },
                 max_running_follow_ups: usize::MAX,
             },
             &self.cancel,
@@ -207,6 +231,13 @@ impl<'h> Extractor<'h> {
             progress: &progress,
             threads,
             spare_buffers: Mutex::new(Vec::new()),
+            split_stream: plan.split_stream.as_ref().map(|split| {
+                let stream_len = selection.files[plan.large_files[split.large_file].file]
+                    .entry
+                    .compressed_size();
+                let starts = PieceStarts::new(stream_len, split.compressed_piece_len);
+                SplitStream::new(split.large_file, starts, split.limits)
+            }),
         };
         let total = Mutex::new(ExtractSummary::default());
         run_workers(threads, || {
@@ -261,8 +292,15 @@ fn work(shared: &Shared<'_, '_>) -> Tally {
     let mut worker: Worker<'_, '_, DefaultDecompressor> = Worker::new(shared);
     while let Some((job, _running)) = shared.queue.next_job() {
         let outcome = match job {
-            Job::Unit(unit) => worker.extract(&shared.plan.units[unit]),
-            Job::FollowUp(chunk) => worker.write_chunk(chunk),
+            Job::Unit(unit) => {
+                let unit = &shared.plan.units[unit];
+                let outcome = worker.extract(unit);
+                if !matches!(unit, WorkUnit::StreamPiece { .. }) {
+                    shared.queue.close_unit();
+                }
+                outcome
+            }
+            Job::FollowUp(follow_up) => worker.write(follow_up),
         };
         if let Err(error) = outcome {
             shared.queue.fail(error);

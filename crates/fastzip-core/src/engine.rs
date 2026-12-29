@@ -121,6 +121,10 @@ impl<'c, F> WorkQueue<'c, F> {
         self.changed.notify_all();
     }
 
+    pub(crate) fn take_follow_up(&self) -> Option<F> {
+        self.lock().follow_ups.pop_front()
+    }
+
     pub(crate) fn has_waiting_follow_ups(&self, count: usize) -> bool {
         self.lock().follow_ups.len() >= count
     }

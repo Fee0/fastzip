@@ -9,6 +9,7 @@ mod filter;
 mod format;
 mod options;
 mod progress;
+mod resume;
 mod storage;
 
 pub use archive::{Archive, ArchiveReader, Entry};

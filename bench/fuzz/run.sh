@@ -1,7 +1,7 @@
 # Run on Linux with a copy of this repository in ~/fastzip-check: bash run.sh [seconds]
 cd ~/fastzip-check/bench/fuzz
 cargo build --release --manifest-path ~/fastzip-check/Cargo.toml 2>&1 | tail -1
-mkdir -p corpus/parse corpus/index corpus/roundtrip seed && cd seed
+mkdir -p corpus/parse corpus/index corpus/roundtrip corpus/split seed && cd seed
 printf hello > a; printf '' > b; mkdir -p d/e; seq 1 300 > d/e/c; ln -sf ../a d/link
 ~/fastzip-check/target/release/fastzip c a b d -o ../corpus/parse/own.zip --overwrite
 ~/fastzip-check/target/release/fastzip c a b d -l 0 -o ../corpus/parse/stored.zip --overwrite
@@ -20,6 +20,6 @@ P
 cd ..
 F="--fuzz-dir ."
 cargo +nightly fuzz build $F || exit 1
-for t in parse index roundtrip; do cargo +nightly fuzz run $F $t -- -fork=4 -max_total_time=${1:-480} -rss_limit_mb=3000 -timeout=60 $([ $t = parse ] && echo -max_len=4096) > $t.log 2>&1 & done; wait
-for t in parse index roundtrip; do echo "== $t"; grep -E "panicked|SUMMARY|ERROR|crash-|oom-|timeout-" $t.log | sort | uniq -c | head -8; grep -E "^#[0-9]+: cov" $t.log | tail -1; done
+for t in ${TARGETS:-parse index roundtrip split}; do cargo +nightly fuzz run $F $t -- -fork=4 -max_total_time=${1:-480} -rss_limit_mb=3000 -timeout=60 $([ $t = parse ] && echo -max_len=4096) > $t.log 2>&1 & done; wait
+for t in ${TARGETS:-parse index roundtrip split}; do echo "== $t"; grep -E "panicked|SUMMARY|ERROR|crash-|oom-|timeout-" $t.log | sort | uniq -c | head -8; grep -E "^#[0-9]+: cov" $t.log | tail -1; done
 ! find artifacts -type f | grep .

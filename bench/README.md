@@ -22,7 +22,7 @@ More scripts, all for fastzip itself:
 | `proof/exchange.py [zipflare.exe]` | archives exchanged with 7-Zip, Info-ZIP, Windows tar, Explorer, .NET, PowerShell, Python and Zipflare |
 | `proof/limits.py [folder]` | files over 4 GB, 70,000 files, and peak memory |
 | `proof/interrupt.py` | Ctrl+C at different moments, and what is left behind |
-| `fuzz/run.sh [seconds]` | fuzzing on Linux: any bytes, crafted indexes, and round trips checked by C libdeflate |
+| `fuzz/run.sh [seconds]` | fuzzing on Linux: any bytes, crafted indexes, split streams, and round trips checked by C libdeflate |
 
 ## Test sets
 
@@ -75,6 +75,12 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
   418 MB file 1.10x with 4 threads (1.05 to 1.14) and 1.14x with 16 (1.05 to 1.18); `enwik8` 1.19x (1.10 to 1.29) and 1.20x (1.15 to 1.46);
   stored `enwik8` 1.27x (1.17 to 1.33) and 1.39x (1.29 to 1.44). Peak memory is about 10 MB higher. Four large files at once were slower
   in order (0.93x), and medium files and Linux did not gain, so those keep writing blocks as they finish.
+- **One large file from another program** is unpacked by several threads (`results/split-windows.txt`, `results/split-linux.txt`), if its
+  stream is at least 16 MB, holds over half of the compressed bytes, has a ratio of 1.25 to 16, and 6 or more threads are available.
+  Unpacking to disk with 16 threads, Windows and Linux: 418 MB file 1.69x and 1.56x, `enwik8` 1.32x and 1.40x, 268 MB of logs 1.91x and 1.05x,
+  `mozilla` 1.23x and 1.24x. Checking without writing: 418 MB file 2.2x and 2.6x, `enwik8` 1.6x and 1.9x. A 4.6 GB file on Windows takes 2.1 s
+  instead of 4.4 s. Peak memory was up to about 100 MB when writing with 8 threads, and 190 MB when checking with 16.
+  Streams without dynamic block headers, such as level 1 of zlib-ng, cannot be split. Noticing that costs 2-6%.
 - **Known weak spots:** zipping `incompressible` in memory is slower on all threads than on one (626 against 1,080 MB/s),
   and Linux unzips `incompressible` and `media` about a quarter slower with 16 threads than with 6 to 8.
 

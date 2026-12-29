@@ -4,13 +4,16 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 use super::path::SafePath;
+use super::splitting::StreamSplitting;
 use crate::archive::{Archive, Entry};
 use crate::filter::NameFilter;
 use crate::format::{ArchiveOffset, BlockSize, UncompressedLen};
+use crate::resume::PieceLimits;
 use crate::{EntryKind, Error, Method, Warning};
 
 const FILES_WRITTEN_SIDE_BY_SIDE: usize = 16;
 const USEFUL_WRITERS_PER_FILE: usize = 6;
+const USEFUL_THREADS_PER_SPLIT_STREAM: usize = 8;
 const BATCH_LEN_BYTES: u64 = 512 << 10;
 const BATCH_MAX_ENTRIES: usize = 8;
 const DISTANT_ARCHIVE_PARTS: usize = 16;
@@ -133,6 +136,13 @@ pub(super) enum WorkUnit {
     IndexedBlock { large_file: usize, block: usize },
     StoredBlock { large_file: usize, block: u64 },
     WholeStream { large_file: usize },
+    StreamPiece { piece: usize },
+}
+
+pub(super) struct SplitPlan {
+    pub(super) large_file: usize,
+    pub(super) compressed_piece_len: u64,
+    pub(super) limits: PieceLimits,
 }
 
 pub(super) struct LargeFile {
@@ -146,6 +156,7 @@ pub(super) struct Plan {
     pub(super) units: Vec<WorkUnit>,
     pub(super) large_files: Vec<LargeFile>,
     pub(super) file_written_in_order: Option<usize>,
+    pub(super) split_stream: Option<SplitPlan>,
     side_by_side: SideBySide,
 }
 
@@ -170,8 +181,15 @@ impl SideBySide {
 }
 
 impl Plan {
-    pub(super) fn for_files(archive: &Archive<'_>, files: &[SelectedFile<'_>]) -> Self {
+    pub(super) fn for_files(
+        archive: &Archive<'_>,
+        files: &[SelectedFile<'_>],
+        splitting: &StreamSplitting,
+        threads: usize,
+    ) -> Self {
         let mut plan = Self::default();
+        let stream_to_split = stream_holding_most_work(archive, files)
+            .filter(|&file| splitting.suits(archive, files[file].entry, threads));
         let mut batch_start = 0;
         let mut batch_bytes = 0;
         let mut batch_first_offset = ArchiveOffset::default();
@@ -190,7 +208,11 @@ impl Plan {
                 batch_bytes = 0;
             }
             if is_large {
-                plan.add_large_file(archive, index, entry);
+                if stream_to_split == Some(index) {
+                    plan.add_split_stream(index, entry, splitting);
+                } else {
+                    plan.add_large_file(archive, index, entry);
+                }
                 batch_start = index + 1;
             } else {
                 if batch_start == index {
@@ -241,7 +263,12 @@ impl Plan {
     pub(super) fn useful_writing_threads(&self) -> usize {
         let is_batch = |unit: &&WorkUnit| matches!(unit, WorkUnit::Batch(_));
         let batches = self.units.iter().filter(is_batch).count();
-        (batches + self.large_files.len() * USEFUL_WRITERS_PER_FILE).max(1)
+        let split_streams = usize::from(self.split_stream.is_some());
+        let whole_files = self.large_files.len() - split_streams;
+        let useful = batches
+            + whole_files * USEFUL_WRITERS_PER_FILE
+            + split_streams * USEFUL_THREADS_PER_SPLIT_STREAM;
+        useful.max(1)
     }
 
     fn add_batch(&mut self, files: Range<usize>) {
@@ -260,6 +287,23 @@ impl Plan {
     fn flush_side_by_side(&mut self) {
         self.units
             .extend(self.side_by_side.alternate_between_files());
+    }
+
+    fn add_split_stream(&mut self, file: usize, entry: &Entry, splitting: &StreamSplitting) {
+        let compressed_piece_len = splitting.compressed_piece_len(entry);
+        let piece_count = entry.compressed_size().div_ceil(compressed_piece_len) as usize;
+        self.units
+            .extend((0..piece_count).map(|piece| WorkUnit::StreamPiece { piece }));
+        self.split_stream = Some(SplitPlan {
+            large_file: self.large_files.len(),
+            compressed_piece_len,
+            limits: splitting.limits(entry),
+        });
+        self.large_files.push(LargeFile {
+            file,
+            block_starts: Vec::new(),
+            content_start: OnceLock::new(),
+        });
     }
 
     fn add_large_file(&mut self, archive: &Archive<'_>, file: usize, entry: &Entry) {
@@ -287,4 +331,17 @@ impl Plan {
             content_start: OnceLock::new(),
         });
     }
+}
+
+fn stream_holding_most_work(archive: &Archive<'_>, files: &[SelectedFile<'_>]) -> Option<usize> {
+    let compressed_len = |file: &SelectedFile<'_>| file.entry.compressed_size();
+    let total: u64 = files.iter().map(compressed_len).sum();
+    let (largest, file) = files
+        .iter()
+        .enumerate()
+        .max_by_key(|(_, file)| compressed_len(file))?;
+    let is_one_stream = file.entry.method() == Method::Deflated
+        && archive.index().blocks_of(file.entry.checked()).is_none()
+        && file.entry.size() > BlockSize::STANDARD.bytes() as u64;
+    (is_one_stream && compressed_len(file) > total / 2).then_some(largest)
 }

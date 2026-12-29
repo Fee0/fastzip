@@ -91,6 +91,12 @@ pub(super) struct Place<'o, P> {
     part: Range<u64>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LeftMemory {
+    LimitedHere,
+    LimitedElsewhere,
+}
+
 pub(super) enum Turn<'o, P> {
     Now(WritingTurn<'o, P>),
     Later(RoomToLeave<'o, P>),
@@ -106,13 +112,14 @@ impl<'o, P> Place<'o, P> {
         self.claim.is_settled = true;
     }
 
-    pub(super) fn turn(self) -> Turn<'o, P> {
+    pub(super) fn turn(self, memory: LeftMemory) -> Turn<'o, P> {
         let order = self.claim.order;
         let mut state = order
             .changed
             .wait_while(order.lock(), |state| {
                 !state.is_abandoned
                     && !state.may_write(self.part.start)
+                    && memory == LeftMemory::LimitedHere
                     && !state.has_room_for(&self.part)
             })
             .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -196,7 +203,7 @@ mod tests {
 
     fn write_or_leave(place: Place<'_, u64>, index: u64, written: &Mutex<Vec<u64>>) {
         let end = place.part().end;
-        let turn = match place.turn() {
+        let turn = match place.turn(LeftMemory::LimitedHere) {
             Turn::Now(turn) => {
                 written.lock().unwrap().push(index);
                 turn.written_up_to(end);
@@ -261,7 +268,7 @@ mod tests {
         std::thread::scope(|scope| {
             let waiting = scope.spawn(|| {
                 matches!(
-                    too_long_to_leave.turn(),
+                    too_long_to_leave.turn(LeftMemory::LimitedHere),
                     Turn::NeverBecauseAnEarlierPartFailed
                 )
             });
@@ -277,11 +284,11 @@ mod tests {
         let too_long_to_leave = order.place_for(PART_LEN..PART_LEN + MAX_LEFT_BYTES + 1);
         std::thread::scope(|scope| {
             let panicking = scope.spawn(move || {
-                let _turn = failing.turn();
+                let _turn = failing.turn(LeftMemory::LimitedHere);
                 panic!("expected by this test");
             });
             assert!(matches!(
-                too_long_to_leave.turn(),
+                too_long_to_leave.turn(LeftMemory::LimitedHere),
                 Turn::NeverBecauseAnEarlierPartFailed
             ));
             assert!(panicking.join().is_err());

@@ -100,6 +100,8 @@ differences to see which bytes come from the real window. This needs no decoder 
 
 ## 5. One foreign stream on several threads, second version: worth it for large files
 
+Built into fastzip on 2026-12-29. Tuning there showed that small files lose, not highly compressible ones: large ones up to a ratio of 10.7 gained.
+
     cd large-file && cargo build --release --target-dir ../../target
     ../../target/release/spike-large-file stages ../../corpus ../../work/large ../../../target/release/fastzip.exe
     ../../target/release/spike-large-file write ../../corpus ../../work/large 1000 3

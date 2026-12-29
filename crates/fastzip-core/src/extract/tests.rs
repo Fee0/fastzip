@@ -9,6 +9,7 @@ use zip::write::SimpleFileOptions;
 
 use super::*;
 use crate::codec::contract::{random_bytes, repetitive_text};
+use crate::resume::words_in_random_order;
 use crate::{Compressor, EntryKind, FormatError, Input, Level};
 
 type Files = BTreeMap<String, Vec<u8>>;
@@ -554,6 +555,85 @@ fn a_folder_holding_only_a_link_is_created() {
     assert!(folder.path().join("links/link").is_symlink());
 }
 
+fn files_with_one_stream_of_every_kind() -> Vec<Files> {
+    let words = words_in_random_order(3 * MIB);
+    let mut mixed = random_bytes(MIB);
+    mixed.extend(repetitive_text(2 * MIB));
+    mixed.extend(&words[..MIB]);
+    mixed.extend(vec![0; 3 * MIB]);
+    mixed.extend(&words[..2 * MIB]);
+    [
+        words,
+        mixed,
+        repetitive_text(4 * MIB),
+        random_bytes(2 * MIB),
+    ]
+    .into_iter()
+    .map(|content| {
+        Files::from([
+            ("large".to_owned(), content),
+            ("small.txt".to_owned(), b"small".to_vec()),
+        ])
+    })
+    .collect()
+}
+
+#[test]
+fn split_streams_extract_completely_with_any_thread_count_and_piece_size() {
+    for files in files_with_one_stream_of_every_kind() {
+        let archive = Archive::from_bytes(packed_by_the_zip_crate(&files)).unwrap();
+        for piece_output_bytes in [40_000, 300_000, 2 << 20] {
+            for count in [1, 2, 5, 16] {
+                let folder = TempDir::new().unwrap();
+                let mut extractor = Extractor::new().threads(threads(count));
+                extractor.splitting = StreamSplitting::even_tiny_streams(piece_output_bytes);
+                extractor.verify(&archive).unwrap();
+                extractor.extract(&archive, folder.path()).unwrap();
+                assert!(read_folder(folder.path()) == files, "{count} threads");
+            }
+        }
+    }
+}
+
+#[test]
+fn damage_in_a_split_stream_gives_an_error_or_the_right_content() {
+    let files = &files_with_one_stream_of_every_kind()[1];
+    let intact = packed_by_the_zip_crate(files);
+    for step in 0..60 {
+        let mut damaged = intact.clone();
+        let position = 100 + step * (intact.len() - 400) / 60;
+        damaged[position] ^= 1 << (step % 8);
+        let Ok(archive) = Archive::from_bytes(damaged) else {
+            continue;
+        };
+        let folder = TempDir::new().unwrap();
+        let mut extractor = Extractor::new().threads(threads(1 + step % 7));
+        extractor.splitting = StreamSplitting::even_tiny_streams(100_000);
+        match extractor.extract(&archive, folder.path()) {
+            Ok(_) => assert!(read_folder(folder.path()) == *files),
+            Err(_) => assert!(!folder.path().join("large").exists()),
+        }
+    }
+}
+
+#[test]
+fn cancelling_stops_a_split_stream() {
+    let files = &files_with_one_stream_of_every_kind()[0];
+    let archive = Archive::from_bytes(packed_by_the_zip_crate(files)).unwrap();
+    for count in [1, 2, 16] {
+        let folder = TempDir::new().unwrap();
+        let token = CancelToken::new();
+        let mut extractor = Extractor::new()
+            .threads(threads(count))
+            .cancel_with(&token)
+            .on_progress(|_| token.cancel());
+        extractor.splitting = StreamSplitting::even_tiny_streams(100_000);
+        let outcome = extractor.extract(&archive, folder.path());
+        assert!(matches!(outcome, Err(Error::Cancelled)));
+        assert!(!folder.path().join("large").exists());
+    }
+}
+
 fn one_file_large_enough_to_be_written_in_order() -> Files {
     let mut content = repetitive_text(MIB + 1).repeat(66);
     for (index, block) in content.chunks_mut(MIB).enumerate() {
@@ -640,7 +720,7 @@ fn only_a_single_very_large_file_is_written_in_order() {
     ] {
         let archive = Archive::from_bytes(stored_by_the_zip_crate(files)).unwrap();
         let selection = Selection::of(&archive, &NameFilter::default()).unwrap();
-        let plan = Plan::for_files(&archive, &selection.files);
+        let plan = Plan::for_files(&archive, &selection.files, &StreamSplitting::default(), 4);
         let in_order = plan.file_written_in_order.map(|large_file| {
             selection.files[plan.large_files[large_file].file]
                 .entry

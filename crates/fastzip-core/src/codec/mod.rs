@@ -10,6 +10,7 @@ pub(crate) use incompressible::{IncompressibleProbe, SAMPLE_LEN_BYTES};
 
 pub(crate) type DefaultCompressor = sirocco::SiroccoCompressor;
 pub(crate) type DefaultDecompressor = sirocco::SiroccoDecompressor;
+pub(crate) type DefaultStreamDecoder = sirocco::SiroccoStreamDecoder;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BlockPosition {
@@ -77,6 +78,37 @@ pub(crate) trait BlockDecompressor {
 pub(crate) enum StreamRest {
     MoreFollows,
     Nothing,
+}
+
+impl StreamRest {
+    pub(crate) fn after(position: u64, stream_len: u64) -> Self {
+        if position < stream_len {
+            Self::MoreFollows
+        } else {
+            Self::Nothing
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct StreamProgress {
+    pub(crate) consumed: usize,
+    pub(crate) produced: usize,
+    pub(crate) is_done: bool,
+    pub(crate) is_full: bool,
+}
+
+pub(crate) trait StreamDecoder: Clone {
+    fn new() -> Self;
+
+    fn decode(
+        &mut self,
+        input: &[u8],
+        rest: StreamRest,
+        output_with_history: &mut [u8],
+    ) -> Result<StreamProgress, CorruptData>;
+
+    fn drop_old_history(&mut self, output_with_history: &mut [u8]) -> usize;
 }
 
 pub(crate) fn compress_or_store<C: BlockCompressor>(
