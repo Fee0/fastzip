@@ -22,6 +22,7 @@ const FOLDER_COLOR_ON_DARK: Color = oklch(0.707, 0.165, 254.6);
 pub const SHORTEST_SCROLLBAR_HANDLE: u16 = 36;
 const SCROLLBAR_ALPHA: f32 = 0.35;
 const HOVERED_SCROLLBAR_ALPHA: f32 = 0.7;
+const BACK_ARROW_SIZE: f32 = 18.0;
 const CARD_WIDTH: f32 = 520.0;
 const ICON_TILE_SIDE: f32 = 40.0;
 const SECONDS_PER_MINUTE: u64 = 60;
@@ -71,7 +72,7 @@ pub fn header<'a, M: Clone + 'static>(
 ) -> View<'a, M> {
     container(
         row![
-            icon_button(Icon::ArrowLeft, "Back", back),
+            back_button(page, back),
             container(title).width(Fill),
             actions,
         ]
@@ -81,6 +82,26 @@ pub fn header<'a, M: Clone + 'static>(
     )
     .padding([12.0, page.padding()])
     .width(Fill)
+    .into()
+}
+
+fn back_button<'a, M: Clone + 'static>(page: Page, press: M) -> View<'a, M> {
+    if page.is_narrow() {
+        return tooltip(
+            button(Icon::ArrowLeft.view(BACK_ARROW_SIZE))
+                .square()
+                .style(button::Outline)
+                .on_press(press),
+            "Back",
+        )
+        .into();
+    }
+    button![
+        Icon::ArrowLeft.view(BACK_ARROW_SIZE),
+        text("Back").selectable(false)
+    ]
+    .style(button::Outline)
+    .on_press(press)
     .into()
 }
 

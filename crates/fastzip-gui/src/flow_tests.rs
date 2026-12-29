@@ -70,7 +70,7 @@ fn an_archive_is_opened_tested_and_extracted() {
         vec![archive.clone()],
         &[
             r#"expect "photos.zip""#,
-            r#"click "Test""#,
+            r#"click "Check for damage""#,
             r#"expect "No damage found""#,
             r#"click "Back to archive""#,
             r#"click "Extract all""#,

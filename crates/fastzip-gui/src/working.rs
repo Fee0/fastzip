@@ -42,7 +42,7 @@ impl State {
         let name = ui::file_name(operation.subject());
         let (verb, icon) = match operation {
             Operation::Extract(..) => ("Extracting", Icon::FolderOpen),
-            Operation::Test(_) => ("Testing", Icon::Search),
+            Operation::Test(_) => ("Checking", Icon::Search),
             Operation::Compress(_) => ("Creating", Icon::Archive),
         };
         Self {

@@ -363,7 +363,7 @@ fn an_archive_picked_during_an_operation_does_not_hide_it() {
     let other = fixture::zip(&window.folder, "other.zip", [("a", "a")]);
     let testing = window.app.update(Message::Archive(archive::Message::Test));
     window.send(Message::ArchivePicked(Some(other)));
-    assert!(window.app.title().contains("Testing x.zip"));
+    assert!(window.app.title().contains("Checking x.zip"));
     window.finish(testing);
     window.redraw();
     assert!(window.shows("No damage found"));

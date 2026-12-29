@@ -16,7 +16,7 @@ use icedcn::widget::scrollable::{Direction as ScrollDirection, Scrollbar, Viewpo
 use icedcn::widget::text::Ellipsis;
 use icedcn::widget::{
     Id, alert_dialog, breadcrumb, button, checkbox, column, container, empty, input, input_group,
-    mouse_area, responsive, row, scrollable, separator, space, stack, text,
+    mouse_area, responsive, row, scrollable, separator, space, stack, text, tooltip,
 };
 use icedcn::{Center, Element, Fill, Size, View, radius};
 
@@ -400,7 +400,7 @@ impl State {
 
     pub fn view(&self, page: Page) -> View<'_, Message> {
         column![
-            ui::header(page, Message::Back, self.title(), self.test_button()),
+            ui::header(page, Message::Back, self.title(), damage_check_button()),
             separator(),
             self.navigation(page),
             separator(),
@@ -431,13 +431,6 @@ impl State {
         .spacing(2)
         .width(Fill)
         .into()
-    }
-
-    fn test_button(&self) -> View<'_, Message> {
-        button(View::from(text("Test").selectable(false)))
-            .style(button::Outline)
-            .on_press(Message::Test)
-            .into()
     }
 
     fn navigation(&self, page: Page) -> View<'_, Message> {
@@ -842,6 +835,16 @@ fn shortened(name: &str) -> String {
     let mut short: String = name.chars().take(LONGEST_FOLDER_NAME_IN_PATH - 1).collect();
     short.push('\u{2026}');
     short
+}
+
+fn damage_check_button<'a>() -> View<'a, Message> {
+    tooltip(
+        button(View::from(text("Check for damage").selectable(false)))
+            .style(button::Outline)
+            .on_press(Message::Test),
+        "Reads every file without extracting anything",
+    )
+    .into()
 }
 
 #[cfg(test)]
