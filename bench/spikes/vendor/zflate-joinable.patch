@@ -1,4 +1,4 @@
-diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/zflate-1.2.0/src/deflate/bitstream.rs spikes/vendor/zflate/src/deflate/bitstream.rs
+diff -ru zflate-1.2.0/src/deflate/bitstream.rs spikes/vendor/zflate/src/deflate/bitstream.rs
 --- src/deflate/bitstream.rs	2006-07-24 03:21:28.000000000 +0200
 +++ src/deflate/bitstream.rs	2026-12-28 00:14:39.135000600 +0100
 @@ -13,6 +13,7 @@
@@ -41,7 +41,7 @@ diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/
          debug_assert!(self.bitcount <= 7);
          let (pos, _, _, fits) = flush_slow(
              self.out,
-diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/zflate-1.2.0/src/deflate/block.rs spikes/vendor/zflate/src/deflate/block.rs
+diff -ru zflate-1.2.0/src/deflate/block.rs spikes/vendor/zflate/src/deflate/block.rs
 --- src/deflate/block.rs	2006-07-24 03:21:28.000000000 +0200
 +++ src/deflate/block.rs	2026-12-28 00:14:39.136001100 +0100
 @@ -346,6 +346,7 @@
@@ -52,7 +52,7 @@ diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/
          let best = dynamic.min(fixed).min(stored);
          // Knowing the block's size, check once that it fits.
          if (w.bitcount() as usize + best as usize).div_ceil(8) > w.room() {
-diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/zflate-1.2.0/src/deflate.rs spikes/vendor/zflate/src/deflate.rs
+diff -ru zflate-1.2.0/src/deflate.rs spikes/vendor/zflate/src/deflate.rs
 --- src/deflate.rs	2006-07-24 03:21:28.000000000 +0200
 +++ src/deflate.rs	2026-12-28 00:14:39.137002100 +0100
 @@ -209,10 +209,15 @@
@@ -73,7 +73,7 @@ diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/
          let (ctx, params) = (&mut self.ctx, self.params);
          #[cfg(target_arch = "x86_64")]
          if let Some(searched) = &mut self.searched
-diff -ru /c/Users/Fee/AppData/Local/Temp/claude/s/154792590411/scratchpad/codec/zflate-1.2.0/src/lib.rs spikes/vendor/zflate/src/lib.rs
+diff -ru zflate-1.2.0/src/lib.rs spikes/vendor/zflate/src/lib.rs
 --- src/lib.rs	2006-07-24 03:21:28.000000000 +0200
 +++ src/lib.rs	2026-12-28 00:14:39.149845800 +0100
 @@ -526,6 +526,15 @@

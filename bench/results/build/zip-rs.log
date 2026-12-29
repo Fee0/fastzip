@@ -7,13 +7,13 @@
    Compiling memmap v0.7.0
    Compiling zip-rs v0.1.1
 error[E0433]: cannot find `unix` in `os`
-  --> C:\Users\Fee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zip-rs-0.1.1\src\lib.rs:29:14
+  --> ~\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zip-rs-0.1.1\src\lib.rs:29:14
    |
 29 | use std::os::unix::ffi::OsStrExt;
    |              ^^^^ could not find `unix` in `os`
 
 error[E0599]: no associated function or constant named `from_bytes` found for struct `OsStr` in the current scope
-   --> C:\Users\Fee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zip-rs-0.1.1\src\lib.rs:219:27
+   --> ~\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\zip-rs-0.1.1\src\lib.rs:219:27
     |
 219 |         &Path::new(OsStr::from_bytes(self.metadata.name))
     |                           ^^^^^^^^^^ associated function or constant not found in `OsStr`

@@ -2,7 +2,7 @@
    Compiling libarchive2-sys v0.2.0
    Compiling libarchive2 v0.2.1
 error[E0308]: mismatched types
-   --> C:\Users\Fee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libarchive2-0.2.1\src\reader.rs:407:21
+   --> ~\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libarchive2-0.2.1\src\reader.rs:407:21
     |
 403 |                 libarchive2_sys::archive_read_open(
     |                 ---------------------------------- arguments to this function are incorrect
@@ -19,7 +19,7 @@ note: function defined here
     |            ^^^^^^^^^^^^^^^^^
 
 error[E0308]: mismatched types
-    --> C:\Users\Fee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libarchive2-0.2.1\src\writer.rs:335:21
+    --> ~\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\libarchive2-0.2.1\src\writer.rs:335:21
      |
  331 |                 libarchive2_sys::archive_write_open(
      |                 ----------------------------------- arguments to this function are incorrect

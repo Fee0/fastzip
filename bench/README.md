@@ -16,6 +16,7 @@ More scripts, all for fastzip itself:
 | `duel.py <set> <rounds> [minutes] [library:variant,...]` | unzipping to disk against `piz` and `ripzip`, or the named libraries, over many paired rounds, with an interval |
 | `versions.py <folder> <rounds> <old.exe> <new.exe>` | two builds of fastzip, unzipping large files to disk, over paired rounds |
 | `cores.py [rounds] [sets] [ops]` | fastzip and a rival limited to fewer processor cores (Windows) |
+| `page/build.py` | the page with charts, from the stored results; `page/compat.py` checks which library reads which archive |
 | `tools.py <zipflare.exe>` | whole programs: fastzip, Zipflare and 7-Zip |
 | `levels.py <zipflare.exe>` | speed and size at the fastest, default and smallest level |
 | `linux.sh` | fastzip and pigz on Linux |

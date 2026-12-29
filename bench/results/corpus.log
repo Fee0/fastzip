@@ -1,6 +1,0 @@
-source {'files': 4768, 'bytes': 105664831, 'zip_bytes': 31379269, 'sum': 10147549836033}
-silesia {'files': 12, 'bytes': 211938580, 'zip_bytes': 68844629, 'sum': 28863656256}
-enwik8 {'files': 1, 'bytes': 100000000, 'zip_bytes': 36877187, 'sum': 2172879881}
-tiny {'files': 8000, 'bytes': 2108182, 'zip_bytes': 2026411, 'sum': 17178374469722}
-logs {'files': 4, 'bytes': 67109095, 'zip_bytes': 8862514, 'sum': 8263464988}
-incompressible {'files': 10, 'bytes': 57671680, 'zip_bytes': 57672662, 'sum': 31947937744}

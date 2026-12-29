@@ -1,5 +1,12 @@
 /corpus/
 /target/
 /work/
+/page/index.html
+/results/build/*
+!/results/build/libarchive2.log
+!/results/build/streaming-zip.log
+!/results/build/unzip-rs.log
+!/results/build/zip-rs.log
 Cargo.lock
+!/adapters/*/Cargo.lock
 __pycache__/

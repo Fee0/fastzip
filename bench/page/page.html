@@ -1,0 +1,153 @@
+<title>fastzip library benchmark</title>
+<meta name="claude:search" content="Benchmark charts comparing fastzip, a parallel ZIP library in Rust, with other Rust ZIP libraries and with Zipflare and 7-Zip. Pick a task and thread count to see speed bars per data set, plus speed by number of processor cores, archives from other packing tools, ZIP sizes and which library reads which archive. White and vermilion report style.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#14110f,#f6efec);--mute:light-dark(#625b57,#b3a8a3);--line:light-dark(#dfdad7,#3a302c);--us:#ff4a1c;--them:light-dark(#8d8580,#7f7570);--soft:light-dark(#f5f2f0,#1f1714)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px);max-width:19ch}h2{font-size:clamp(28px,3.4vw,38px)}h3{font-size:16px;margin:0}
+p{max-width:68ch;margin:10px 0 0}.mute{color:var(--mute)}.small{font-size:14px}
+.rule{border-top:1px solid var(--line)}
+svg{display:block;width:100%}svg text{fill:var(--ink);font:13px "Instrument Sans",system-ui,sans-serif}svg .m{fill:var(--mute)}#cores svg{height:220px;margin-top:8px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:24px}
+.facts b{display:block;font:800 clamp(30px,4vw,46px)/1 "Sofia Sans Condensed","Arial Narrow",sans-serif}
+.facts span{font-size:14px;color:var(--mute)}
+.pick{display:flex;flex-wrap:wrap;gap:8px 24px;margin:20px 0 4px;border:0;padding:0}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 16px "Instrument Sans",system-ui,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--us);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:32px 40px;margin-top:22px}
+.bar{display:grid;grid-template-columns:minmax(0,11.5em) minmax(0,1fr);gap:10px;align-items:center;font-size:14px;margin-top:7px}
+.bar .n{overflow-wrap:anywhere;line-height:1.2}.track{display:flex;align-items:center;gap:7px}
+.track i{display:block;height:15px;background:var(--them);border-radius:0 4px 4px 0;flex:none}
+.us .n{font-weight:600}.us i{background:var(--us)}.track span{white-space:nowrap}
+.bar:hover{background:var(--soft)}
+.scroll{overflow-x:auto;margin-top:18px}table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}thead th{font-size:14px;color:var(--mute);font-weight:600}
+.no{color:var(--ink);font-weight:600}.ok{color:var(--mute)}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 11px;border-radius:4px;font-size:14px;line-height:1.35;max-width:280px}
+ul{padding-left:20px;max-width:72ch}li{margin:7px 0}code{overflow-wrap:anywhere}
+@media(max-width:640px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:minmax(0,8.6em) minmax(0,1fr)}
+.stack thead{display:none}.stack tr{display:block;padding-block:10px;border-bottom:1px solid var(--line)}.stack td,.stack th{display:block;border:0;padding:2px 0}.stack td::before{content:attr(data-l) ": ";color:var(--mute)}}
+</style>
+<div class="band"><div class="in">
+<h1 id="head"></h1>
+<p>Each column is one test: fastzip’s speed divided by the best rival’s. Each gridline is twice the one below it. A column below the 1× line means a rival was faster.</p>
+<svg id="lead" role="img" aria-label="fastzip’s lead over the best rival in each test. The same speeds are listed further down."></svg>
+<div class="facts" id="facts"></div>
+</div></div>
+<div class="band rule"><div class="in">
+<h2>Every library, side by side</h2>
+<p>Megabytes of original data per second, median of all runs. Each data set has its own scale.</p>
+<div class="pick"><div class="seg" id="ops" role="group" aria-label="Task"></div><div class="seg" id="thr" role="group" aria-label="Threads"></div></div>
+<p class="small mute" id="note" aria-live="polite"></p>
+<div class="grid" id="all"></div>
+</div></div>
+<div class="band rule"><div class="in">
+<h2 id="chead"></h2>
+<p>The same computer, limited to fewer cores. Speed in MB/s, from disk to disk. Each chart has its own scale.</p>
+<div class="grid" id="cores"></div>
+<p class="small mute">Two threads per core, except one thread on the single core. The rivals are <code>ripzip</code> for unzipping and <code>zip[zlib-ng]</code> in a parallel loop for zipping. In earlier runs on all 8 cores they were the fastest rivals or close to it. They weren’t tested on 6 cores.</p>
+<div class="scroll"><table class="stack" id="ctable"></table></div>
+</div></div>
+<div class="band rule"><div class="in">
+<h2>Who packed the archive doesn’t slow fastzip down</h2>
+<p>The same 4,820 files, packed by five different tools and unzipped to disk on all threads. All bars share one scale, in MB/s.</p>
+<div class="grid" id="foreign"></div>
+</div></div>
+<div class="band rule"><div class="in">
+<h2>The speed doesn’t come from bigger files</h2>
+<p>Size of the finished ZIP compared with the <code>zip</code> crate at level 6. Shorter is smaller.</p>
+<div class="grid" id="size"></div>
+</div></div>
+<div class="band rule"><div class="in">
+<h2>Against Zipflare and 7-Zip</h2>
+<p>Whole programs including start-up, in MB/s. 7-Zip runs at its fastest setting (<code>-mx1</code>); fastzip’s ZIP is the smallest in both cases, by about 1% (mixed) and 7% (database).</p>
+<div class="grid" id="tools"></div>
+<p class="small mute">Zipflare is quick with ZIPs it made itself, but much slower with a large file from another tool. Unzipping the mixed project is left out: that script deletes folders right before timing, which disturbed the results.</p>
+</div></div>
+<div class="band rule"><div class="in">
+<h2>Not every library can read every ZIP</h2>
+<p id="ctext"></p>
+<div class="scroll"><table class="stack" id="compat"></table></div>
+</div></div>
+<div class="band rule"><div class="in">
+<h2>How this was measured</h2>
+<ul>
+<li>Intel i7-7820X with 8 cores and 16 threads, Windows 10, 64 GB RAM, on 29 December 2026. The tests with fewer cores ran on this computer too, with programs restricted to some of its cores. A real small computer also has less cache and slower memory, so its numbers will differ.</li>
+<li>One program at a time, in random order, over 3 to 5 rounds (2 to 5 or more timed runs in each). Input files were already in memory cache.</li>
+<li>Rivals are the fastest libraries from an earlier run of more than 30 libraries on seven other data sets, so a library that is only fast on these files could be missing.</li>
+<li>“+rayon” means our benchmark runs the library in a simple parallel loop, so one large file stays on one thread there. <code>ripzip</code>, <code>ldeflate</code> and <code>lzip-parallel</code> divide the work themselves.</li>
+<li><code>rawzip+libdeflater</code> uses the C library libdeflate, and <code>zip[zlib-ng]</code> uses C code too. fastzip is pure Rust.</li>
+<li>In memory on all threads, fastzip also runs in our parallel loop, one file per thread. That’s why the database gains nothing from more threads there but does on disk.</li>
+<li>The APK and docx were only read in memory: Windows can’t store some of the APK’s names, and the docx is too small to time on disk. <code>piz</code> is missing for some disk tests because our benchmark code doesn’t handle folder entries for it.</li>
+</ul>
+</div></div>
+<div id="tip" hidden></div>
+<script>
+{
+const D=/*DATA*/;
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SET={source:'Source code',mixed:'Mixed project',foreign_7zip:'Mixed, by 7-Zip',foreign_infozip:'Mixed, by Info-ZIP',foreign_dotnet:'Mixed, by .NET',foreign_tar:'Mixed, by Windows tar',database:'Database',jar:'Kotlin jar',wheel:'numpy wheel',apk:'F-Droid APK',docx:'Word document'};
+const INFO={mixed:'4,820 files, 489 MB',foreign_7zip:'4,820 files, 489 MB',foreign_infozip:'4,820 files, 489 MB',foreign_dotnet:'4,820 files, 489 MB',foreign_tar:'4,820 files, 489 MB',database:'1 file, 1,056 MB',jar:'25,142 files, 157 MB',wheel:'819 files, 55 MB',apk:'973 files, 26 MB',docx:'30 files, 5 MB'};
+const OP={read:'Unzip in memory',extract:'Unzip to disk',write:'Zip in memory',create:'Zip from disk'};
+const f=n=>n>=100?Math.round(n).toLocaleString('en-US'):n.toFixed(1),x=n=>(n>=10?n.toFixed(1):n.toFixed(2))+'×';
+const bars=(rows,max,fmt=f)=>rows.map(([n,v])=>`<div class="bar${n.startsWith('fastzip')?' us':''}"><div class="n">${esc(n)}</div><div class="track"><i style="width:calc((100% - 4.6em)*${(v/max).toFixed(4)})"></i><span>${fmt(v)}</span></div></div>`).join('');
+const panel=(t,s,b)=>`<section><h3>${esc(t)}</h3><div class="small mute">${esc(s)}</div>${b}</section>`;
+const L=D.cases.map(c=>{const r=c.v.filter(v=>!v[0].startsWith('fastzip')).sort((a,b)=>b[1]-a[1])[0];return{...c,r,us:c.v[0][1],k:c.v[0][1]/r[1]}});
+const won=L.filter(c=>c.k>1).length,ks=L.map(c=>c.k).sort((a,b)=>a-b),mid=a=>(a[Math.floor((a.length-1)/2)]+a[Math.ceil((a.length-1)/2)])/2,med=mid(ks),hi=L.find(c=>c.k===ks.at(-1)),lo=L.find(c=>c.k===ks[0]);
+$('head').textContent=`fastzip was fastest in ${won} of ${L.length} ZIP tests`;
+$('facts').innerHTML=[[x(med),'typical lead over the best rival (median)'],[x(hi.k),`largest: ${OP[hi.op].toLowerCase()}, ${SET[hi.set].toLowerCase()}`],[x(mid(L.filter(c=>!c.mt).map(c=>c.k).sort((a,b)=>a-b))),'typical lead on one thread'],[x(lo.k),`the one loss: ${SET[lo.set]}, in memory, all threads`]].map(([a,b])=>`<div><b>${a}</b><span>${esc(b)}</span></div>`).join('');
+const G=[['read',false,'Unzip in memory,','one thread'],['read',true,'Unzip in memory,','all threads'],['extract',true,'Unzip to disk,','all threads'],['write',false,'Zip in memory,','one thread'],['write',true,'Zip in memory,','all threads'],['create',true,'Zip from disk,','all threads']].map(g=>({g,c:L.filter(c=>c.op===g[0]&&c.mt===g[1]).sort((a,b)=>b.k-a.k)}));
+const tip=$('tip');
+const svg=$('lead');
+const draw=()=>{const W=svg.clientWidth,nar=W<760,rows=nar?[G.slice(0,2),G.slice(2,4),G.slice(4)]:[G],H=nar?210:360,P=nar?56:52;let o='',Y=0;
+ for(const R of rows){const left=30,n=R.reduce((s,g)=>s+g.c.length,0),gap=nar?26:22,bw=(W-left-gap*(R.length-1))/Math.max(n,nar?12:0),top=Y+24,bot=Y+H-P,lg=Math.log2(14),y=k=>bot-26-(bot-26-top)*Math.log2(k)/lg;
+  for(const t of [1,2,4,8])o+=`<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(${t===1?'--ink':'--line'})"/><text class="m" x="0" y="${y(t)+4}">${t}×</text>`;
+  let X=left;for(const {g,c} of R){const w0=Math.max(bw*c.length,nar?0:96);c.forEach((e,i)=>{const bx=X+i*bw+1,y1=y(Math.max(e.k,1)),h=Math.abs(y(e.k)-y(1));
+    o+=`<rect x="${bx}" y="${y1}" width="${Math.max(bw-2,2)}" height="${h}" fill="var(${e.k>1?'--us':'--ink'})"/><rect data-i="${L.indexOf(e)}" x="${bx-1}" y="${top-14}" width="${bw}" height="${bot-top+14}" fill="transparent"/>`;
+    if(e===hi||e===lo)o+=`<text x="${bx+bw/2}" y="${e===hi?y1-6:y(e.k)+15}" text-anchor="${e===hi?'start':'end'}" style="font-weight:600">${x(e.k)} ${e===hi?'':SET[e.set]}</text>`});
+   o+=`<text x="${X}" y="${bot+16}">${g[2]}</text><text class="m" x="${X}" y="${bot+33}">${g[3]}</text>`;X+=w0+gap}
+  Y+=H}
+ svg.setAttribute('height',Y);svg.style.height=Y+'px';svg.innerHTML=o};
+const ro=new ResizeObserver(draw);ro.observe(svg);
+const show=e=>{const i=e.target.dataset?.i;if(i===undefined){tip.hidden=true;return}const c=L[i];tip.textContent=`${SET[c.set]}: fastzip ${f(c.us)} MB/s, ${c.r[0]} ${f(c.r[1])} MB/s (${x(c.k)}, 95% range ${c.ci[0].toFixed(2)} to ${c.ci[1].toFixed(2)})`;tip.hidden=false;tip.style.left=Math.max(8,Math.min(e.clientX+12,innerWidth-290))+'px';tip.style.top=Math.max(8,e.clientY-84)+'px'};
+svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',()=>tip.hidden=true);
+let op='extract',mt=true;
+const render=()=>{const has=(o,m)=>L.some(c=>c.op===o&&c.mt===m);if(!has(op,mt))mt=true;
+ $('ops').innerHTML=Object.keys(OP).map(o=>`<button id="op-${o}" data-o="${o}" aria-pressed="${o===op}">${OP[o]}</button>`).join('');
+ $('thr').innerHTML=[[true,'All threads'],[false,'One thread']].map(([m,t])=>`<button id="t-${m}" data-m="${m}" aria-pressed="${m===mt}" ${has(op,m)?'':'disabled'}>${t}</button>`).join('');
+ $('note').textContent=has(op,false)?'':'Disk tests were only run on all threads.';
+ $('all').innerHTML=L.filter(c=>c.op===op&&c.mt===mt).map(c=>{const v=[...c.v].sort((a,b)=>b[1]-a[1]);return panel(SET[c.set],INFO[c.set],bars(v,v[0][1]))}).join('')};
+$('ops').onclick=e=>{const b=e.target.closest('button');if(b){op=b.dataset.o;render();$('op-'+op).focus()}};
+$('thr').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled){mt=b.dataset.m==='true';render();$('t-'+mt).focus()}};
+render();
+const CO=D.cores,at=(o,s,w,c,t)=>CO.find(r=>r.op===o&&r.set===s&&r.who===w&&r.c===c&&r.t===t)?.v,SZ=[[1,1],[2,4],[4,8],[6,12],[8,16]],CP=['extract','create'].flatMap(o=>['mixed','database','source'].map(s=>[o,s])),RN={extract:'ripzip',create:'zip[zlib-ng]'};
+const cw=CP.flatMap(([o,s])=>SZ.filter(z=>z[0]!==6).map(z=>at(o,s,'fastzip',...z)/at(o,s,'rival',...z)));
+$('chead').textContent=cw.every(k=>k>1)?'fastzip leads on 1, 2, 4 and 8 cores':`fastzip leads in ${cw.filter(k=>k>1).length} of ${cw.length} tests by core count`;
+$('cores').innerHTML=CP.map(([o,s],i)=>panel(OP[o]+': '+SET[s].toLowerCase(),'',`<svg data-p="${i}" role="img" aria-label="Speed by core count; the numbers are in the table below"></svg>`)).join('');
+const drawC=()=>document.querySelectorAll('#cores svg').forEach(e=>{const [o,s]=CP[e.dataset.p],W=e.clientWidth,l=44,r=W-14,b=172,t=22,S=['rival','fastzip'].map(w=>[w,SZ.map(z=>[z,at(o,s,w,...z)]).filter(a=>a[1])]),mx=Math.max(...S.flatMap(a=>a[1].map(p=>p[1]))),st=[50,100,200,250,500,1000].find(q=>mx/q<=4.2),X=c=>l+8+(r-l-16)*(c-1)/7,Y=v=>b-(b-t)*v/mx;let h='';
+ for(let v=0;v<=mx;v+=st)h+=`<line x1="${l}" x2="${r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text class="m" x="${l-6}" y="${Y(v)+4}" text-anchor="end">${v.toLocaleString('en-US')}</text>`;
+ for(const [c] of SZ)h+=`<text class="m" x="${X(c)}" y="${b+18}" text-anchor="middle">${c}</text>`;h+=`<text class="m" x="${(l+r)/2}" y="${b+36}" text-anchor="middle">cores</text>`;
+ for(const [w,p] of S){const k=w==='fastzip'?'--us':'--them',q=p.at(-1);h+=`<polyline points="${p.map(([z,v])=>X(z[0])+','+Y(v)).join(' ')}" fill="none" stroke="var(${k})" stroke-width="2"/>`+p.map(([z,v])=>`<circle cx="${X(z[0])}" cy="${Y(v)}" r="4.5" fill="var(${k})" stroke="var(--bg)" stroke-width="2"/><circle cx="${X(z[0])}" cy="${Y(v)}" r="15" fill="transparent" data-tip="${w==='fastzip'?'fastzip':RN[o]}, ${z[0]} ${z[0]>1?'cores':'core'}: ${f(v)} MB/s"/>`).join('')+`<text x="${r}" y="${w==='fastzip'?Y(q[1])-10:Y(q[1])+(Y(q[1])>b-24?-10:Y(p.at(-2)[1])-Y(q[1])>25?38:20)}" text-anchor="end" style="font-weight:600">${w==='fastzip'?'fastzip':RN[o]} ${f(q[1])}</text>`}
+ e.innerHTML=h});
+new ResizeObserver(drawC).observe($('cores'));
+const showC=e=>{const q=e.target.dataset?.tip;tip.hidden=!q;if(q){tip.textContent=q;tip.style.left=Math.max(8,Math.min(e.clientX+12,innerWidth-290))+'px';tip.style.top=Math.max(8,e.clientY-60)+'px'}};
+$('cores').addEventListener('pointermove',showC);$('cores').addEventListener('pointerdown',showC);$('cores').addEventListener('pointerleave',()=>tip.hidden=true);
+$('ctable').innerHTML='<thead><tr><th>fastzip / rival, MB/s</th>'+SZ.map(([c])=>`<th>${c} ${c>1?'cores':'core'}</th>`).join('')+'</tr></thead><tbody>'+CP.map(([o,s])=>`<tr><th>${OP[o].split(' ')[0]}: ${SET[s].toLowerCase()}</th>`+SZ.map(z=>{const a=at(o,s,'fastzip',...z),r=at(o,s,'rival',...z);return`<td data-l="${z[0]} ${z[0]>1?'cores':'core'}">${f(a)} / ${r?f(r)+` <span class="mute">(${x(a/r)})</span>`:'–'}</td>`}).join('')+'</tr>').join('')+'</tbody>';
+const F=[['foreign_tar','Windows tar'],['foreign_dotnet','.NET Framework'],['foreign_7zip','7-Zip'],['foreign_infozip','Info-ZIP'],['mixed','Python']].map(([s,t])=>[t,L.find(c=>c.op==='extract'&&c.set===s)]);
+const fm=Math.max(...F.map(a=>a[1].us));
+$('foreign').innerHTML=F.map(([t,c])=>panel('Packed by '+t,x(c.k)+' the best rival',bars([...c.v].filter(v=>!v[0].startsWith('piz')).sort((a,b)=>b[1]-a[1]),fm))).join('');
+$('size').innerHTML=['database','mixed','jar','wheel'].map(s=>{const z=D.sizes[s];return panel(SET[s],`zip crate: ${z.zip.toFixed(1)} MB`,bars([['fastzip',z.fastzip],['ldeflate',z.ldeflate],['zip',z.zip]].map(([n,v])=>[n,100*v/z.zip]),105,v=>v.toFixed(1)+'%'))}).join('');
+$('tools').innerHTML=D.tools.map(([t,s,v])=>panel(t,s,bars(v,Math.max(...v.map(a=>a[1]))))).join('');
+const C=D.compat,cs=['foreign_7zip','foreign_infozip','foreign_dotnet','foreign_tar','jar','wheel','apk','docx'],cn=['7-Zip','Info-ZIP','.NET','Windows tar','jar','wheel','APK','docx'];
+$('ctext').textContent=`${C.total} libraries were asked to read the eight new archives in memory, and every byte was checked. fastzip and ${C.total-1-C.rows.length} others read all of them. These ${C.rows.length} didn’t.`;
+$('compat').innerHTML='<thead><tr><th>Library</th>'+cn.map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+C.rows.map(([n,v])=>`<tr><th>${esc(n)}</th>`+cs.map((s,i)=>`<td data-l="${cn[i]}" class="${v[s]==='fails'?'no':'ok'}">${v[s]==='fails'?'✕ fails':v[s]==='untested'?'– untested':'✓ reads'}</td>`).join('')+'</tr>').join('')+'</tbody>';
+}
+</script>
