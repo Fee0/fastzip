@@ -91,7 +91,3 @@ cargo run --release -p fastzip-gui
 ## Development
 
 [AGENTS.md](AGENTS.md) has the code rules and the checks to run before each commit. The benchmarks are in [`bench/`](bench/README.md).
-
-## License
-
-Either [MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), at your option.
