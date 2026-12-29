@@ -1,9 +1,11 @@
 """Builds the test corpus: corpus/<set>/... , corpus/<set>.zip (reference archive) and corpus/manifest.json.
 
-Real data: Silesia corpus, enwik8, CPython 3.13.1 source, photos and a film trailer. Synthetic data uses a fixed
-seed. Name sets as arguments to build only those.
+Real data: Silesia corpus, enwik8, CPython 3.13.1 source, photos, a film trailer, the Rust compiler, and a jar, wheel,
+APK and docx as published. Synthetic data uses a fixed seed. Name sets as arguments to build only those.
+The foreign_* archives hold the files of `mixed`, packed by other tools, so `mixed` must be built first. They need
+7-Zip, Windows, and Info-ZIP's zip in WSL.
 """
-import hashlib, io, json, pathlib, random, shutil, sys, tarfile, time, urllib.error, urllib.request, zipfile, zlib
+import concurrent.futures, hashlib, io, json, pathlib, random, shutil, sqlite3, subprocess, sys, tarfile, tempfile, time, urllib.error, urllib.request, zipfile, zlib
 
 ROOT = pathlib.Path(__file__).parent / "corpus"
 DL = ROOT / "_download"
@@ -11,6 +13,18 @@ URLS = {
     "silesia": "https://sun.aei.polsl.pl/~sdeor/corpus/silesia.zip",
     "enwik8": "https://mattmahoney.net/dc/enwik8.zip",
     "source": "https://www.python.org/ftp/python/3.13.1/Python-3.13.1.tgz",
+    "rustc": "https://static.rust-lang.org/dist/rustc-1.89.0-x86_64-unknown-linux-gnu.tar.xz",
+    "jar": "https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/2.0.21/kotlin-compiler-embeddable-2.0.21.jar",
+    "wheel": "https://files.pythonhosted.org/packages/9e/3e/3757f304c704f2f0294a6b8340fcf2be244038be07da4cccf390fa678a9f/numpy-2.1.3-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+    "apk": "https://f-droid.org/repo/org.fdroid.fdroid_2000053.apk",
+    "docx": "https://raw.githubusercontent.com/apache/poi/3b9cfaafaddb4c98f27e3abf85e17ee0bce93ca2/test-data/document/saut_page.docx",
+}
+SHA256 = {
+    "rustc": "b42c254e1349df86bd40bc28fdf386172a1a46f2eeabe3c7a08a75cf1fb60e27",
+    "jar": "9fa8cdd1de0dccffe154c997d423ec6b5f53cd6d9177e3a77a9b0de03fb1bc81",
+    "wheel": "2312b2aa89e1f43ecea6da6ea9a810d06aae08321609d8dc0d0eda6d946a541b",
+    "apk": "dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959",
+    "docx": "748f34f3dc285f4d48474930758b2c37382d17965545a1729cb7400cada793da",
 }
 
 def fetch(name):
@@ -30,7 +44,10 @@ def fetch(name):
                 time.sleep(int(wait) + 1 if wait.isdigit() else 30)
         time.sleep(1)
         p.with_suffix(".part").replace(p)
-    return p.read_bytes()
+    data = p.read_bytes()
+    if name in SHA256 and hashlib.sha256(data).hexdigest() != SHA256[name]:
+        raise ValueError(f"{p} is not the expected file")
+    return data
 
 def silesia():
     z = zipfile.ZipFile(io.BytesIO(fetch("silesia")))
@@ -97,7 +114,88 @@ def incompressible():
     r = random.Random(3)
     return {f"media{i}.bin": r.randbytes((1 + i) << 20) for i in range(10)}
 
-SETS = [source, silesia, enwik8, tiny, logs, incompressible, media]
+def mixed():
+    """A project folder with its build output: thousands of small files beside two of 150 and 186 MB."""
+    out = source()
+    with tarfile.open(fileobj=io.BytesIO(fetch("rustc"))) as t:
+        for m in t:
+            if m.isfile():
+                out["target/" + m.name.split("/", 1)[1]] = t.extractfile(m).read()
+    return out
+
+def database():
+    """A shop database of about 1 GB: numbers, prices, dates, random keys, indexes, and real text from enwik8."""
+    r = random.Random(4)
+    text = enwik8()["enwik8"].decode("utf-8", "ignore")
+    def passage(low, high):
+        at = r.randrange(len(text) - high)
+        return text[at : at + r.randint(low, high)]
+    def orders(first, count):
+        for i in range(first, first + count):
+            yield i, int(r.paretovariate(1.2) * 50) % 200000, 1600000000 + i * 37 + r.randrange(3000), r.choice(("new", "paid", "shipped", "returned")), r.getrandbits(128).to_bytes(16, "big"), passage(0, 90)
+    def items(first, count):
+        for i in range(first, first + count):
+            yield i, i // 4, int(r.paretovariate(1.1) * 20) % 100000, r.randint(1, 9), round(r.lognormvariate(3, 1), 2), r.randrange(0, 11) / 100
+    with tempfile.TemporaryDirectory(dir=ROOT) as d:
+        p = pathlib.Path(d) / "shop.db"
+        c = sqlite3.connect(p)
+        c.executescript("""PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF; PRAGMA cache_size=-1000000;
+            CREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT, email TEXT, balance REAL, created INTEGER);
+            CREATE TABLE orders(id INTEGER PRIMARY KEY, customer INTEGER, placed INTEGER, status TEXT, token BLOB, note TEXT);
+            CREATE TABLE items(id INTEGER PRIMARY KEY, order_id INTEGER, product INTEGER, quantity INTEGER, price REAL, discount REAL);
+            CREATE TABLE reviews(id INTEGER PRIMARY KEY, product INTEGER, stars INTEGER, body TEXT);""")
+        names = [w for w in text[:4000000].split() if w.isalpha()]
+        c.executemany("INSERT INTO customers VALUES(?,?,?,?,?)", ((i, f"{r.choice(names)} {r.choice(names)}", f"{r.choice(names).lower()}{i}@example.com", round(r.gauss(200, 90), 2), 1500000000 + r.randrange(10**8)) for i in range(200000)))
+        for k in range(8):  # The tables grow side by side, as in a database in use.
+            c.executemany("INSERT INTO orders VALUES(?,?,?,?,?,?)", orders(k * 250000, 250000))
+            c.executemany("INSERT INTO items VALUES(?,?,?,?,?,?)", items(k * 1000000, 1000000))
+            c.executemany("INSERT INTO reviews VALUES(?,?,?,?)", ((k * 45000 + i, r.randrange(100000), r.randint(1, 5), passage(100, 1500)) for i in range(45000)))
+            c.commit()
+        c.executescript("CREATE INDEX by_customer ON orders(customer, placed); CREATE INDEX by_order ON items(order_id); CREATE INDEX by_product ON items(product); CREATE UNIQUE INDEX by_token ON orders(token);")
+        c.close()
+        return {"shop.db": p.read_bytes()}
+
+SETS = [source, silesia, enwik8, tiny, logs, incompressible, media, mixed, database]
+
+# Published archives, measured byte for byte as they are. The APK has names that differ only in case or contain a
+# colon, so Windows can't hold its files; the docx is too small to time on disk.
+PACKAGES = {"jar": None, "wheel": None, "apk": ["read"], "docx": ["read"]}
+
+def powershell(command):
+    return ["powershell", "-NoProfile", "-Command", "$ErrorActionPreference='Stop'; " + command]
+
+FOREIGN = {
+    "foreign_7zip": lambda d, z: ["C:/Program Files/7-Zip/7z.exe", "a", "-tzip", "-bd", z, "./*"],
+    "foreign_infozip": lambda d, z: ["wsl", "-d", "Ubuntu-24.04", "--cd", d, "sh", "-c", f"zip -qr \"$(wslpath '{z.as_posix()}')\" ."],
+    "foreign_dotnet": lambda d, z: powershell(f"Add-Type -A System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory('{d}','{z}')"),
+    "foreign_tar": lambda d, z: ["C:/Windows/System32/tar.exe", "-a", "-cf", z, "-C", d, "."],
+}
+
+def describe(name, ops):
+    """The manifest entry of a finished archive, from its own content."""
+    path = ROOT / f"{name}.zip"
+    with zipfile.ZipFile(path) as z:
+        files = [i for i in z.infolist() if not i.is_dir()]
+        info = {"files": len(files), "bytes": sum(i.file_size for i in files), "zip_bytes": path.stat().st_size,
+                "sum": sum(zlib.crc32(z.read(i)) for i in files) % 2**64}
+    if ops:
+        info["ops"] = ops
+    print(name, info, flush=True)
+    return name, info
+
+def package(name):
+    (ROOT / f"{name}.zip").write_bytes(fetch(name))
+    if not PACKAGES[name]:
+        shutil.rmtree(ROOT / name, ignore_errors=True)
+        with zipfile.ZipFile(ROOT / f"{name}.zip") as z:
+            z.extractall(ROOT / name)
+    return describe(name, PACKAGES[name])
+
+def foreign(name):
+    path = ROOT / f"{name}.zip"
+    path.unlink(missing_ok=True)
+    subprocess.run(FOREIGN[name](ROOT / "mixed", path), cwd=ROOT / "mixed", check=True, stdout=subprocess.DEVNULL)
+    return describe(name, ["read", "extract"])
 
 def build(fn):
     name = fn.__name__
@@ -128,7 +226,13 @@ def build(fn):
 
 if __name__ == "__main__":
     ROOT.mkdir(exist_ok=True)
-    chosen = [f for f in SETS if f.__name__ in sys.argv[1:] or len(sys.argv) == 1]
+    chosen = lambda name: name in sys.argv[1:] or len(sys.argv) == 1
     manifest = ROOT / "manifest.json"
     known = json.loads(manifest.read_text()) if manifest.exists() else {}
-    manifest.write_text(json.dumps(known | dict(map(build, chosen)), indent=1))
+    known |= dict(build(f) for f in SETS if chosen(f.__name__))
+    known |= dict(package(n) for n in PACKAGES if chosen(n))
+    with concurrent.futures.ThreadPoolExecutor() as pool:
+        made = dict(pool.map(foreign, [n for n in FOREIGN if chosen(n)]))
+    for name, info in made.items():
+        assert (info["files"], info["bytes"], info["sum"]) == tuple(known["mixed"][k] for k in ("files", "bytes", "sum")), name
+    manifest.write_text(json.dumps(known | made, indent=1))

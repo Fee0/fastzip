@@ -34,10 +34,15 @@ More scripts, all for fastzip itself:
 | logs | 4 | 67 MB | Synthetic log lines, very compressible |
 | tiny | 8,000 | 2 MB | Synthetic JSON records of about 260 bytes; per-entry overhead |
 | incompressible | 10 | 58 MB | Random bytes, stored in the archive for unzip tests |
-
 | media | 8 | 72 MB | Photos from Wikimedia Commons, the Sintel trailer and a .tgz; already compressed, but real |
+| mixed | 4,820 | 489 MB | `source` plus the Rust 1.89 compiler: thousands of small files beside two of 150 and 186 MB |
+| foreign_* | 4,820 | 489 MB | the files of `mixed`, packed by 7-Zip, Info-ZIP, .NET Framework and Windows tar; unzip only |
+| database | 1 | 1,056 MB | generated SQLite shop database with indexes, random keys and real text |
+| jar | 25,142 | 157 MB | the Kotlin compiler jar, as published |
+| wheel | 819 | 55 MB | the numpy wheel, as published |
+| apk, docx | 973, 30 | 26, 5 MB | the F-Droid app and a Word document, as published; read in memory only |
 
-Archives for the unzip tests are written by Python's `zipfile` at level 6.
+Archives for the unzip tests are written by Python's `zipfile` at level 6, except `foreign_*` and the published ones.
 
 ## Where fastzip stands (2026-12-28)
 
@@ -83,6 +88,19 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
   Streams without dynamic block headers, such as level 1 of zlib-ng, cannot be split. Noticing that costs 2-6%.
 - **Known weak spots:** zipping `incompressible` in memory is slower on all threads than on one (626 against 1,080 MB/s),
   and Linux unzips `incompressible` and `media` about a quarter slower with 16 threads than with 6 to 8.
+
+## The sets added on 2026-12-29
+
+`compare.py --against`, 3 to 5 rounds, rivals chosen by their speed on the older sets (the last 40 lines of `results/compare.jsonl`).
+
+- **Ahead of the best rival in 39 of 40 cases**, median 1.77x. Behind in one: reading `docx` in memory on all threads, 0.91x `rawzip+libdeflater`.
+- **The packing tool does not slow fastzip down:** unzipping the same files to disk ran at 738 MB/s for Python's archive and 860 to 1,078 for the others.
+- **`database`:** 5.1x to disk and 12.7x zipping from disk, as the rivals there keep one file on one thread. The ZIP is 6.5% smaller than the `zip` crate's.
+- **`jar`** is the closest set: 1.09x to 1.54x.
+- fastzip and 20 of 27 other libraries read all eight new archives. `eazip`, `munzip`, `piz`, `stream-unzip`, `astral_async_zip`, `unzipper` and
+  `zip-codec` refuse or misread at least one. Our adapters for `unzipper` and `zip-codec` cannot try every set, and `piz` has no
+  disk results where archives contain folder entries.
+- `tools.py` unzips `mixed` at 346 MB/s from fastzip's own archive. With pauses it is 876, against 760 for Python's: the script deletes folders right before timing.
 
 ## Method
 

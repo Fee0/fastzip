@@ -29,7 +29,7 @@ def size(d):
 
 rounds = int(sys.argv[2]) if len(sys.argv) > 2 else 5
 out = open(B / "results/tools.jsonl", "a")
-for s in sys.argv[3].split(",") if len(sys.argv) > 3 else M:
+for s in sys.argv[3].split(",") if len(sys.argv) > 3 else [s for s in M if "ops" not in M[s]]:
     shutil.rmtree(W, ignore_errors=True)
     W.mkdir()
     mb, times, sizes = M[s]["bytes"] / 1e6, {}, {}

@@ -1,6 +1,6 @@
 """Runs every built adapter one at a time and appends to results/results.jsonl.
 
-  python run.py [--ops read,write] [--only substring] [--sets a,b]
+  python run.py [--ops read,write] [--only substring] [--variants a,b] [--sets a,b]
 
 Every result is checked: decompressed content against the corpus fingerprint, and written
 archives by re-reading them with Python's zipfile (which verifies each CRC).
@@ -11,6 +11,10 @@ B = pathlib.Path(__file__).parent.resolve()
 CORPUS, WORK, OUT = B / "corpus", B / "work", B / "results" / "results.jsonl"
 MANIFEST = json.loads((CORPUS / "manifest.json").read_text())
 TIMEOUT = 240
+
+def measured(st, op):
+    """Some sets are archives without a folder to pack, or that Windows can't unpack faithfully."""
+    return op in MANIFEST[st].get("ops", ("read", "write", "extract", "create"))
 
 def check_zip(want):
     n = s = 0
@@ -73,6 +77,7 @@ if __name__ == "__main__":
     a.add_argument("--ops", default="read,write,extract,create")
     a.add_argument("--sets", default=",".join(MANIFEST))
     a.add_argument("--only", default="")
+    a.add_argument("--variants", default="", help="exact names, separated by commas")
     a.add_argument("--noisy", action="store_true", help="only multi-threaded cases and those with over 20%% spread so far")
     a.add_argument("--seed", type=int, default=0)
     a = a.parse_args()
@@ -88,8 +93,8 @@ if __name__ == "__main__":
             continue
         for l in subprocess.run([exe, "list"], capture_output=True, text=True).stdout.splitlines():
             c = json.loads(l)
-            if c["op"] in a.ops.split(","):
-                jobs += [(exe, c, s) for s in a.sets.split(",") if not a.noisy or (c["variant"], c["op"], s) in noisy]
+            if c["op"] in a.ops.split(",") and (not a.variants or c["variant"] in a.variants.split(",")):
+                jobs += [(exe, c, s) for s in a.sets.split(",") if measured(s, c["op"]) and (not a.noisy or (c["variant"], c["op"], s) in noisy)]
     random.Random(a.seed).shuffle(jobs)  # spread slow drifts (heat, background load) over all libraries
     with open(OUT, "a") as f:
         for i, j in enumerate(jobs):
