@@ -24,7 +24,7 @@ Speed from disk to disk in MB/s, against the fastest other Rust library in each 
 ## Command line
 
 ```sh
-cargo install --locked --git https://github.com/Fee0/fastzip fastzip-cli
+cargo install --locked fastzip-cli
 ```
 
 ```sh
@@ -37,9 +37,8 @@ fastzip test backup.zip                 # checks for damage
 
 ## Library
 
-```toml
-[dependencies]
-fastzip = { git = "https://github.com/Fee0/fastzip" }
+```sh
+cargo add fastzip
 ```
 
 ```rust
@@ -68,12 +67,12 @@ fn main() -> Result<(), fastzip::Error> {
   <img src="docs/screenshots/new-archive-light.png" width="49%" alt="Creating a new archive from a folder and three files">
 </picture>
 
-```sh
-cargo run --release -p fastzip-gui
-```
+[Download for Windows, Linux and macOS](https://github.com/Fee0/fastzip/releases/latest), which includes the command-line tool.
+
+The downloads are not signed, so Windows and macOS may warn when you first open them.
 
 ## Limitations
 
 - Only stored and Deflate entries, no encryption.
 - Modification times are restored only with `--timestamps`.
-- Needs Rust 1.89, or 1.95 for the desktop app.
+- Building needs Rust 1.89, or 1.95 for the desktop app.
