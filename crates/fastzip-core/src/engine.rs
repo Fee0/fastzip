@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex, MutexGuard};
 
+use crate::sync::IgnorePoison;
 use crate::{CancelToken, Error};
 
 #[derive(Clone, Copy, Debug)]
@@ -72,12 +73,18 @@ impl<'c, F> WorkQueue<'c, F> {
     }
 
     fn lock(&self) -> MutexGuard<'_, State<F>> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.state.lock().ignore_poison()
     }
 
-    pub(crate) fn next_job(&self) -> Option<(Job<F>, RunningJob<'_, 'c, F>)> {
+    pub(crate) fn run_jobs(&self, mut run: impl FnMut(Job<F>) -> Result<(), Error>) {
+        while let Some((job, _running)) = self.next_job() {
+            if let Err(error) = run(job) {
+                self.fail(error);
+            }
+        }
+    }
+
+    fn next_job(&self) -> Option<(Job<F>, RunningJob<'_, 'c, F>)> {
         let mut state = self.lock();
         loop {
             if self.cancel.is_cancelled() {
@@ -101,10 +108,9 @@ impl<'c, F> WorkQueue<'c, F> {
             if !has_units_left && state.running_jobs == 0 && state.follow_ups.is_empty() {
                 return None;
             }
-            state = self
-                .changed
-                .wait(state)
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            let can_be_woken = state.running_jobs > 0 || !state.follow_ups.is_empty();
+            assert!(can_be_woken, "a finished job left its unit open");
+            state = self.changed.wait(state).ignore_poison();
         }
     }
 
@@ -129,8 +135,11 @@ impl<'c, F> WorkQueue<'c, F> {
         self.lock().follow_ups.len() >= count
     }
 
-    pub(crate) fn close_unit(&self) {
-        self.lock().open_units -= 1;
+    pub(crate) fn close_units(&self, count: usize) {
+        if count == 0 {
+            return;
+        }
+        self.lock().open_units -= count;
         self.changed.notify_all();
     }
 
@@ -144,10 +153,7 @@ impl<'c, F> WorkQueue<'c, F> {
     }
 
     pub(crate) fn into_result(self) -> Result<(), Error> {
-        let state = self
-            .state
-            .into_inner()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let state = self.state.into_inner().ignore_poison();
         state.failure.map_or(Ok(()), Err)
     }
 }
@@ -162,7 +168,10 @@ impl<F> State<F> {
 pub(crate) fn run_workers(count: usize, work: impl Fn() + Sync) {
     std::thread::scope(|scope| {
         for _ in 1..count {
-            scope.spawn(&work);
+            let spawned = std::thread::Builder::new().spawn_scoped(scope, &work);
+            if spawned.is_err() {
+                break;
+            }
         }
         work();
     });
@@ -196,7 +205,7 @@ mod tests {
                     }
                     Job::FollowUp(unit) => {
                         follow_ups.fetch_add(unit, Ordering::Relaxed);
-                        queue.close_unit();
+                        queue.close_units(1);
                     }
                 }
             }
@@ -218,7 +227,7 @@ mod tests {
                 most_open.fetch_max(now_open, Ordering::SeqCst);
                 std::thread::yield_now();
                 open.fetch_sub(1, Ordering::SeqCst);
-                queue.close_unit();
+                queue.close_units(1);
             }
         });
         assert!(most_open.into_inner() <= 3);
@@ -259,6 +268,18 @@ mod tests {
                 }
             });
             assert!(queue.into_result().is_err());
+        }
+    }
+
+    #[test]
+    fn a_unit_that_is_never_closed_panics_instead_of_hanging() {
+        for threads in [1, 2, 8] {
+            let cancel = CancelToken::new();
+            let queue: WorkQueue<'_, ()> = WorkQueue::new(limits(10, 1), &cancel);
+            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                run_workers(threads, || queue.run_jobs(|_| Ok(())));
+            }));
+            assert!(outcome.is_err());
         }
     }
 

@@ -6,6 +6,8 @@ mod stored;
 
 use std::num::NonZeroU8;
 
+pub(crate) const HISTORY_LEN: usize = 32 << 10;
+
 pub(crate) use incompressible::{IncompressibleProbe, SAMPLE_LEN_BYTES};
 
 pub(crate) type DefaultCompressor = sirocco::SiroccoCompressor;

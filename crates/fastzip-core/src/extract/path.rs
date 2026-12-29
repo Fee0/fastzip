@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::{Path, PathBuf, is_separator};
 
 use crate::Error;
 
@@ -9,9 +9,13 @@ const REPLACEMENT: &str = "_";
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) struct SafePath(String);
 
+pub(super) fn parent_folder(path: &str) -> Option<&str> {
+    path.rsplit_once(std::path::MAIN_SEPARATOR)
+        .map(|(parent, _)| parent)
+}
+
 impl SafePath {
     pub(super) fn check(name: &str) -> Result<Option<Self>, Error> {
-        let is_separator = |c| c == '/' || cfg!(windows) && c == '\\';
         let refuse = || Err(Error::UnsafePath(name.to_owned()));
         if name.starts_with(is_separator) {
             return refuse();
@@ -35,8 +39,11 @@ impl SafePath {
         Ok((!path.is_empty()).then_some(Self(path)))
     }
 
+    pub(super) fn never_written() -> Self {
+        Self(String::new())
+    }
+
     pub(super) fn differs_from(&self, name: &str) -> bool {
-        let is_separator = |c| c == '/' || cfg!(windows) && c == '\\';
         let wanted = name
             .split(is_separator)
             .filter(|component| !matches!(*component, "" | "."));
@@ -44,9 +51,11 @@ impl SafePath {
     }
 
     pub(super) fn parent(&self) -> Option<&str> {
-        self.0
-            .rsplit_once(std::path::MAIN_SEPARATOR)
-            .map(|(parent, _)| parent)
+        parent_folder(&self.0)
+    }
+
+    pub(super) fn components(&self) -> impl Iterator<Item = &str> {
+        self.0.split(std::path::MAIN_SEPARATOR)
     }
 
     pub(super) fn as_str(&self) -> &str {
@@ -59,7 +68,6 @@ impl SafePath {
 
     pub(super) fn keeps_link_target_inside(&self, target: &str) -> bool {
         let depth = self.0.matches(std::path::MAIN_SEPARATOR).count();
-        let is_separator = |c| c == '/' || cfg!(windows) && c == '\\';
         if target.is_empty() || target.starts_with(is_separator) {
             return false;
         }

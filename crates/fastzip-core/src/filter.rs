@@ -6,11 +6,11 @@ pub(crate) struct NameFilter {
 
 impl NameFilter {
     pub(crate) fn include(&mut self, pattern: impl Into<String>) {
-        self.include.push(pattern.into());
+        self.include.push(with_forward_slashes(pattern.into()));
     }
 
     pub(crate) fn exclude(&mut self, pattern: impl Into<String>) {
-        self.exclude.push(pattern.into());
+        self.exclude.push(with_forward_slashes(pattern.into()));
     }
 
     pub(crate) fn admits(&self, name: &str) -> bool {
@@ -19,6 +19,14 @@ impl NameFilter {
 
     pub(crate) fn excludes(&self, name: &str) -> bool {
         matches_any(&self.exclude, name)
+    }
+}
+
+fn with_forward_slashes(pattern: String) -> String {
+    if cfg!(windows) {
+        pattern.replace('\\', "/")
+    } else {
+        pattern
     }
 }
 
@@ -77,11 +85,17 @@ fn matches(pattern: &[u8], name: &[u8]) -> bool {
         if p == pattern.len() && n == name.len() {
             return true;
         }
-        let is_match = p < pattern.len() && n < name.len() && matches_byte(pattern[p], name[n]);
-        if is_match {
-            p += 1;
-            n += 1;
-            continue;
+        if let (Some(&expected), Some(&found)) = (pattern.get(p), name.get(n)) {
+            let matched_len = match expected {
+                b'?' if found != b'/' => len_of_utf8_character(found),
+                literal if literal == found => 1,
+                _ => 0,
+            };
+            if matched_len > 0 {
+                p += 1;
+                n += matched_len;
+                continue;
+            }
         }
         let Some(retry) = [&mut within_folder, &mut across_folders]
             .into_iter()
@@ -92,15 +106,15 @@ fn matches(pattern: &[u8], name: &[u8]) -> bool {
         else {
             return false;
         };
-        retry.name += 1;
+        retry.name += len_of_utf8_character(name[retry.name]);
         (p, n) = (retry.pattern, retry.name);
     }
 }
 
-fn matches_byte(pattern: u8, name: u8) -> bool {
-    match pattern {
-        b'?' => name != b'/',
-        literal => literal == name,
+fn len_of_utf8_character(first_byte: u8) -> usize {
+    match first_byte.leading_ones() {
+        0 => 1,
+        len => len as usize,
     }
 }
 
@@ -140,6 +154,16 @@ mod tests {
         assert!(!is_match("*ab*ab", "xabyabz"));
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn patterns_may_use_backslashes_on_windows() {
+        let mut filter = NameFilter::default();
+        filter.include("photos\\2026");
+        filter.exclude("photos\\2026\\raw");
+        assert!(filter.admits("photos/2026/a.jpg"));
+        assert!(!filter.admits("photos/2026/raw/a.jpg"));
+    }
+
     #[test]
     fn excluding_wins_over_including() {
         let mut filter = NameFilter::default();
@@ -148,5 +172,15 @@ mod tests {
         assert!(filter.admits("a/note.txt"));
         assert!(!filter.admits("a/secret.txt"));
         assert!(!filter.admits("a/note.md"));
+    }
+
+    #[test]
+    fn a_question_mark_stands_for_one_whole_character() {
+        for (pattern, name) in [("gr?n.txt", "grün.txt"), ("*?.txt", "é.txt"), ("?", "😀")] {
+            assert!(is_match(pattern, name), "{pattern}");
+        }
+        for (pattern, name) in [("??", "é"), ("*??", "é"), ("a?b", "a/b")] {
+            assert!(!is_match(pattern, name), "{pattern}");
+        }
     }
 }

@@ -5,6 +5,8 @@ use chrono::{DateTime, Datelike, Local, LocalResult, NaiveDate, TimeZone, Timeli
 const FIRST_DOS_YEAR: i32 = 1980;
 const LAST_DOS_YEAR: i32 = 2107;
 const FIRST_DOS_MOMENT: u32 = 0x0021_0000;
+const LAST_DOS_MOMENT: u32 = 0xFF9F_BF7D;
+const AFTER_LAST_DOS_YEAR: Duration = Duration::from_secs(140 * 366 * 24 * 60 * 60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Timestamp {
@@ -20,7 +22,7 @@ impl Timestamp {
 
     pub(crate) fn from_system_time(time: SystemTime) -> Self {
         Self {
-            dos_local_time: dos_from_local(&DateTime::<Local>::from(time)),
+            dos_local_time: dos_from_local(&DateTime::from(within_supported_range(time))),
             unix_seconds: unix_seconds(time),
         }
     }
@@ -36,6 +38,10 @@ impl Timestamp {
     }
 }
 
+fn within_supported_range(time: SystemTime) -> SystemTime {
+    time.clamp(UNIX_EPOCH, UNIX_EPOCH + AFTER_LAST_DOS_YEAR)
+}
+
 fn unix_seconds(time: SystemTime) -> Option<i32> {
     match time.duration_since(UNIX_EPOCH) {
         Ok(since) => i32::try_from(since.as_secs()).ok(),
@@ -49,7 +55,10 @@ fn dos_from_local(time: &DateTime<Local>) -> u32 {
     if time.year() < FIRST_DOS_YEAR {
         return FIRST_DOS_MOMENT;
     }
-    let year = time.year().min(LAST_DOS_YEAR) - FIRST_DOS_YEAR;
+    if time.year() > LAST_DOS_YEAR {
+        return LAST_DOS_MOMENT;
+    }
+    let year = time.year() - FIRST_DOS_YEAR;
     let date = (year as u32) << 9 | time.month() << 5 | time.day();
     let clock = time.hour() << 11 | time.minute() << 5 | (time.second() / 2);
     date << 16 | clock
@@ -101,6 +110,20 @@ mod tests {
             Timestamp::from_system_time(UNIX_EPOCH).dos_local_time,
             FIRST_DOS_MOMENT
         );
+    }
+
+    #[test]
+    fn times_after_2107_become_the_last_dos_moment() {
+        let year_2200 = UNIX_EPOCH + Duration::from_secs(7_258_118_400);
+        let times = [
+            Some(year_2200),
+            UNIX_EPOCH.checked_add(Duration::from_secs(1 << 53)),
+        ];
+        for time in times.into_iter().flatten() {
+            let stored = Timestamp::from_system_time(time);
+            assert_eq!(stored.dos_local_time, LAST_DOS_MOMENT);
+            assert_eq!(stored.unix_seconds, None);
+        }
     }
 
     #[test]

@@ -156,3 +156,103 @@ fn testing_finds_damage() {
     assert_eq!(exit_code(&output), 4);
     assert!(String::from_utf8_lossy(&output.stderr).contains("photos/2026/b.log"));
 }
+
+#[test]
+fn a_reader_that_stops_early_neither_damages_files_nor_hides_failures() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path();
+    let content = "some text to compress ".repeat(3_000_000);
+    fs::write(path.join("large"), &content).unwrap();
+    succeed(path, &["compress", "large", "-l", "1"]);
+    let exit_code_without_a_reader = |arguments: &[&str]| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_fastzip"))
+            .args(arguments)
+            .current_dir(path)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        drop(child.stdout.take());
+        child.wait().unwrap().code().unwrap()
+    };
+    let extract = ["extract", "large.zip", "-d", "out", "--json"];
+    assert_eq!(exit_code_without_a_reader(&extract), 0);
+    assert!(fs::read_to_string(path.join("out/large")).unwrap() == content);
+
+    let mut damaged = fs::read(path.join("large.zip")).unwrap();
+    let middle = damaged.len() / 2;
+    damaged[middle] ^= 0xff;
+    fs::write(path.join("damaged.zip"), damaged).unwrap();
+    assert_eq!(
+        exit_code_without_a_reader(&["test", "damaged.zip", "--json"]),
+        4
+    );
+    assert_eq!(exit_code_without_a_reader(&["list", "large.zip"]), 0);
+}
+
+#[test]
+fn an_archive_named_with_dots_does_not_choose_the_parent_folder() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    let inner = path.join("inner");
+    fs::create_dir(&inner).unwrap();
+    for name in ["...zip", "..zip"] {
+        succeed(
+            path,
+            &[
+                "compress",
+                "photos/a.txt",
+                "photos/2026",
+                "-o",
+                "x.zip",
+                "--overwrite",
+            ],
+        );
+        fs::rename(path.join("x.zip"), inner.join(name)).unwrap();
+        let output = fastzip(&inner, &["extract", name]);
+        assert_eq!(exit_code(&output), 2, "{name}");
+        assert!(!path.join("a.txt").exists());
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn an_archive_whose_name_ends_in_a_space_needs_a_folder() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    succeed(
+        path,
+        &[
+            "compress",
+            "photos/a.txt",
+            "photos/2026",
+            "-o",
+            "photos .zip",
+        ],
+    );
+    assert_eq!(exit_code(&fastzip(path, &["extract", "photos .zip"])), 2);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn output_that_cannot_be_written_is_a_visible_failure() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    succeed(path, &["compress", "photos"]);
+    fs::write(path.join("damaged.zip"), "no zip").unwrap();
+    for (arguments, expected) in [
+        (["list", "photos.zip", "--json"], 1),
+        (["test", "photos.zip", "--json"], 1),
+        (["test", "damaged.zip", "--json"], 4),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_fastzip"))
+            .args(arguments)
+            .current_dir(path)
+            .stdout(fs::File::options().write(true).open("/dev/full").unwrap())
+            .output()
+            .unwrap();
+        assert_eq!(exit_code(&output), expected, "{arguments:?}");
+        assert!(!output.stderr.is_empty(), "{arguments:?}");
+    }
+}

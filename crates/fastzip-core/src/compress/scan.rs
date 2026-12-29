@@ -3,11 +3,13 @@ use std::collections::HashSet;
 use std::fs::{self, DirEntry, Metadata};
 use std::path::{Path, PathBuf};
 
-use super::Input;
+use super::input::{Input, InputSource};
 use crate::error::{Action, IoContext};
 use crate::filter::NameFilter;
-use crate::format::{EntryDescription, EntryKind, EntryName, Timestamp, UncompressedLen};
-use crate::{Error, Warning};
+use crate::format::{
+    BlockSize, EntryDescription, EntryKind, EntryName, Timestamp, UncompressedLen,
+};
+use crate::{CancelToken, Error, Warning};
 
 const DEFAULT_FILE_PERMISSIONS: u32 = 0o644;
 #[cfg(not(unix))]
@@ -24,12 +26,18 @@ pub(super) struct ScannedEntry<'a> {
     pub(super) content: Content<'a>,
 }
 
+struct OpenFolder {
+    name: Option<EntryName>,
+    children: std::vec::IntoIter<DirEntry>,
+}
+
 #[derive(Default)]
 pub(super) struct Scan<'a> {
     pub(super) entries: Vec<ScannedEntry<'a>>,
     pub(super) warnings: Vec<Warning>,
     archive: Option<PathBuf>,
     filter: NameFilter,
+    cancel: CancelToken,
 }
 
 impl<'a> Scan<'a> {
@@ -37,10 +45,12 @@ impl<'a> Scan<'a> {
         inputs: impl IntoIterator<Item = Input<'a>>,
         archive: Option<&Path>,
         filter: &NameFilter,
+        cancel: &CancelToken,
     ) -> Result<Self, Error> {
         let mut scan = Self {
             archive: archive.and_then(|path| fs::canonicalize(path).ok()),
             filter: filter.clone(),
+            cancel: cancel.clone(),
             ..Self::default()
         };
         for input in inputs {
@@ -55,19 +65,19 @@ impl<'a> Scan<'a> {
     }
 
     fn add_input(&mut self, input: Input<'a>) -> Result<(), Error> {
-        match input {
-            Input::Path(path) => {
+        match input.0 {
+            InputSource::Path(path) => {
                 let name = match path.file_name() {
                     Some(name) => Some(EntryName::from_relative_path(Path::new(name))?),
                     None => None,
                 };
                 self.add_named_path(path, name)
             }
-            Input::RenamedPath { path, name } => {
+            InputSource::RenamedPath { path, name } => {
                 let name = EntryName::from_user(&name)?;
                 self.add_named_path(path, Some(name))
             }
-            Input::Memory { name, content } => {
+            InputSource::Memory { name, content } => {
                 let name = EntryName::from_user(&name)?;
                 if !self.filter.admits(name.as_str()) {
                     return Ok(());
@@ -93,7 +103,7 @@ impl<'a> Scan<'a> {
             if let Some(name) = &name {
                 self.add_directory(name.clone(), &metadata);
             }
-            self.add_children(&path, name.as_ref())
+            self.add_content(path, name)
         } else {
             let name = name.ok_or_else(|| Error::UnsupportedName(path.display().to_string()))?;
             self.add_file(path, name, &metadata);
@@ -101,22 +111,19 @@ impl<'a> Scan<'a> {
         }
     }
 
-    fn add_children(
-        &mut self,
-        folder: &Path,
-        folder_name: Option<&EntryName>,
-    ) -> Result<(), Error> {
-        let mut children = fs::read_dir(folder)
-            .and_then(|entries| entries.collect::<Result<Vec<DirEntry>, _>>())
-            .during(Action::List, folder)?;
-        children.sort_by_cached_key(DirEntry::file_name);
-        for child in children {
+    fn add_content(&mut self, folder: PathBuf, name: Option<EntryName>) -> Result<(), Error> {
+        let mut open_folders = vec![self.list(&folder, name)?];
+        while let Some(open) = open_folders.last_mut() {
+            let Some(child) = open.children.next() else {
+                open_folders.pop();
+                continue;
+            };
             let path = child.path();
             let file_name = child.file_name();
             let file_name = file_name
                 .to_str()
                 .ok_or_else(|| Error::UnsupportedName(path.display().to_string()))?;
-            let name = EntryName::child_of(folder_name, file_name)?;
+            let name = EntryName::child_of(open.name.as_ref(), file_name)?;
             if self.filter.excludes(name.as_str()) {
                 continue;
             }
@@ -125,12 +132,24 @@ impl<'a> Scan<'a> {
                 self.add_symlink(&path, name, &metadata)?;
             } else if metadata.is_dir() {
                 self.add_directory(name.clone(), &metadata);
-                self.add_children(&path, Some(&name))?;
+                open_folders.push(self.list(&path, Some(name))?);
             } else {
                 self.add_file(path, name, &metadata);
             }
         }
         Ok(())
+    }
+
+    fn list(&self, folder: &Path, name: Option<EntryName>) -> Result<OpenFolder, Error> {
+        self.cancel.check()?;
+        let mut children = fs::read_dir(folder)
+            .and_then(|entries| entries.collect::<Result<Vec<DirEntry>, _>>())
+            .during(Action::List, folder)?;
+        children.sort_by_cached_key(DirEntry::file_name);
+        Ok(OpenFolder {
+            name,
+            children: children.into_iter(),
+        })
     }
 
     fn add_directory(&mut self, name: EntryName, metadata: &Metadata) {
@@ -165,8 +184,12 @@ impl<'a> Scan<'a> {
             target.replace('\\', "/")
         } else {
             target.to_owned()
+        };
+        if name.is_left_by_link_to(&target) {
+            self.warnings
+                .push(Warning::SymlinkLeavesArchive(path.to_path_buf()));
         }
-        .into_bytes();
+        let target = target.into_bytes();
         self.entries.push(ScannedEntry {
             description: describe(
                 name,
@@ -188,6 +211,12 @@ impl<'a> Scan<'a> {
         } else if !metadata.is_file() {
             self.warnings.push(Warning::SkippedSpecialFile(path));
         } else {
+            let exact = if may_matter_that_listings_are_outdated(metadata) {
+                fs::metadata(&path).ok()
+            } else {
+                None
+            };
+            let metadata = exact.as_ref().unwrap_or(metadata);
             let size = UncompressedLen(metadata.len());
             self.entries.push(ScannedEntry {
                 description: describe(name, EntryKind::File, metadata, size),
@@ -215,6 +244,11 @@ impl<'a> Scan<'a> {
     }
 }
 
+fn may_matter_that_listings_are_outdated(listed: &Metadata) -> bool {
+    let is_split_up = BlockSize::STANDARD.count_in(UncompressedLen(listed.len())) > 1;
+    cfg!(windows) && (listed.len() == 0 || is_split_up)
+}
+
 fn describe(
     name: EntryName,
     kind: EntryKind,
@@ -225,11 +259,15 @@ fn describe(
         name,
         kind,
         permissions: permissions(kind, metadata),
-        modified: metadata
-            .modified()
-            .map_or(Timestamp::UNKNOWN, Timestamp::from_system_time),
+        modified: modified_time(metadata),
         size,
     }
+}
+
+pub(super) fn modified_time(metadata: &Metadata) -> Timestamp {
+    metadata
+        .modified()
+        .map_or(Timestamp::UNKNOWN, Timestamp::from_system_time)
 }
 
 #[cfg(unix)]

@@ -1,9 +1,10 @@
 use std::io::Write;
 
 use super::*;
+use crate::buffers::BufferPool;
 use crate::codec::DefaultStreamDecoder;
-use crate::codec::contract::random_bytes;
 use crate::codec::{StreamDecoder, StreamRest};
+use crate::test_support::{random_bytes, words_in_random_order};
 
 struct InMemory(Vec<u8>);
 
@@ -22,27 +23,6 @@ const LIMITS: PieceLimits = PieceLimits {
     longest_output: 64 << 20,
 };
 
-pub(crate) fn words_in_random_order(len: usize) -> Vec<u8> {
-    let vocabulary = random_bytes(4_096);
-    let choices = random_bytes(len);
-    let mut text = Vec::with_capacity(len + 16);
-    for pair in choices.as_chunks::<2>().0 {
-        let choice = usize::from(u16::from_le_bytes(*pair));
-        let word_len = 2 + choice % 9;
-        text.extend(
-            vocabulary[choice % 4_000..][..word_len]
-                .iter()
-                .map(|byte| b'a' + byte % 26),
-        );
-        text.push(b' ');
-        if text.len() >= len {
-            break;
-        }
-    }
-    text.truncate(len);
-    text
-}
-
 fn deflated(content: &[u8]) -> InMemory {
     let mut archive = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     archive
@@ -58,7 +38,7 @@ fn deflated(content: &[u8]) -> InMemory {
 
 fn decode_in_pieces(stream: &InMemory, compressed_piece_len: u64) -> (Vec<u8>, usize) {
     let starts = PieceStarts::new(stream.len(), compressed_piece_len);
-    let buffers = PieceBuffers::default();
+    let buffers = BufferPool::default();
     let mut filler = Filler::new();
     let mut content = Vec::new();
     let mut history = Vec::new();
@@ -97,7 +77,7 @@ fn a_piece_far_from_the_next_block_header_is_given_up_early() {
     content.extend(words_in_random_order(1 << 20));
     let stream = deflated(&content);
     let starts = PieceStarts::new(stream.len(), 70_000);
-    let buffers = PieceBuffers::default();
+    let buffers = BufferPool::default();
     let first = decode_piece::<DefaultStreamDecoder>(&stream, &starts, 0, LIMITS, &buffers);
     assert!(first.is_none());
 }
@@ -135,4 +115,21 @@ fn places_inside_a_block_are_not_taken_for_its_border() {
         }
     }
     assert_eq!(accepted, [border]);
+}
+
+#[test]
+fn a_piece_with_more_output_than_allowed_is_given_up_and_leaves_no_large_buffer() {
+    let mut content = words_in_random_order(300_000);
+    content.extend(vec![b'x'; 40 << 20]);
+    let stream = deflated(&content);
+    let limits = PieceLimits {
+        expected_output: 1 << 16,
+        longest_output: 1 << 20,
+    };
+    let starts = PieceStarts::new(stream.len(), stream.len());
+    let buffers = BufferPool::default();
+    let piece = decode_piece::<DefaultStreamDecoder>(&stream, &starts, 0, limits, &buffers);
+    assert!(piece.is_none());
+    let longest_allowed = HISTORY_LEN + (1 << 20) + BlockBorder::LONGEST_TEST_OUTPUT;
+    assert!(buffers.take_with_old_content().len() <= longest_allowed);
 }

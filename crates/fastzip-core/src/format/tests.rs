@@ -23,6 +23,12 @@ fn content(compressed: u64) -> EncodedContent {
     }
 }
 
+pub(crate) fn deflated_entry_that_claims(size: u64) -> CheckedEntry {
+    let directory = written_and_parsed(&description(FILE_NAME, size), size, 0);
+    let entries = check_entries(directory, ArchiveOffset(u64::MAX)).unwrap();
+    entries.into_iter().next().unwrap()
+}
+
 fn written_and_parsed(entry: &EntryDescription, compressed: u64, offset: u64) -> ClaimedDirectory {
     let mut bytes = Vec::new();
     entry.put_central_header(
@@ -31,7 +37,7 @@ fn written_and_parsed(entry: &EntryDescription, compressed: u64, offset: u64) ->
         ArchiveOffset(offset),
         &mut bytes,
     );
-    parse_directory(&bytes, 1).unwrap()
+    parse_directory(&bytes, EntryCount::Exact(1)).unwrap()
 }
 
 #[test]
@@ -127,7 +133,7 @@ fn indexed_entry() -> (IndexedFile, Vec<CheckedEntry>) {
 
 fn index_of(file: &IndexedFile) -> Vec<u8> {
     let mut index = Vec::new();
-    put_index(std::slice::from_ref(file), BlockSize::STANDARD, &mut index);
+    put_index(std::slice::from_ref(file), &mut index);
     index
 }
 
@@ -190,11 +196,11 @@ fn index_that_disagrees_with_the_file_list_is_refused() {
 
 #[test]
 fn random_bytes_never_panic_the_parsers() {
-    let noise = crate::codec::contract::random_bytes(20_000);
+    let noise = crate::test_support::random_bytes(20_000);
     for window in noise.windows(200).step_by(7) {
         let mut directory = b"PK\x01\x02".to_vec();
         directory.extend_from_slice(window);
-        let _ = parse_directory(&directory, 1);
+        let _ = parse_directory(&directory, EntryCount::Exact(1));
         let mut end = window.to_vec();
         end.extend_from_slice(b"PK\x06\x06");
         end.extend_from_slice(&window[..52]);

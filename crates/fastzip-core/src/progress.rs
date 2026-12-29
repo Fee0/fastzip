@@ -2,6 +2,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+use crate::Error;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Event<'a> {
@@ -15,6 +17,9 @@ pub enum Warning {
     SkippedArchiveItself(PathBuf),
     SkippedSpecialFile(PathBuf),
     SymlinkNotCreated(PathBuf),
+    SkippedUnsafeSymlink { name: String, target: String },
+    SymlinkLeavesArchive(PathBuf),
+    SkippedSamePath { name: String, kept: String },
     Renamed { name: String, path: PathBuf },
 }
 
@@ -29,6 +34,24 @@ impl std::fmt::Display for Warning {
             }
             Self::Renamed { name, path } => {
                 write!(f, "'{name}' is stored as '{}'", path.display())
+            }
+            Self::SkippedUnsafeSymlink { name, target } => write!(
+                f,
+                "skipped the symlink '{name}': its target '{target}' is not inside the extracted folder"
+            ),
+            Self::SymlinkLeavesArchive(path) => write!(
+                f,
+                "the symlink '{}' points to something outside the archive, so extracting will skip it",
+                path.display()
+            ),
+            Self::SkippedSamePath { name, kept } if name == kept => {
+                write!(
+                    f,
+                    "skipped an entry named '{name}': the archive holds a later one"
+                )
+            }
+            Self::SkippedSamePath { name, kept } => {
+                write!(f, "skipped '{name}': it has the same path here as '{kept}'")
             }
             Self::SymlinkNotCreated(path) => write!(
                 f,
@@ -55,6 +78,14 @@ impl CancelToken {
 
     pub fn is_cancelled(&self) -> bool {
         self.is_cancelled.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn check(&self) -> Result<(), Error> {
+        if self.is_cancelled() {
+            Err(Error::Cancelled)
+        } else {
+            Ok(())
+        }
     }
 }
 

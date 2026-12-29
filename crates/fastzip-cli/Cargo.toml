@@ -4,6 +4,7 @@ description = "Fast parallel zip and unzip"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 
 [[bin]]
 name = "fastzip"
@@ -19,6 +20,9 @@ ctrlc = { version = "3", features = ["termination"] }
 fastzip-core = { path = "../fastzip-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.32", default-features = false, features = ["signal"] }
 
 [dev-dependencies]
 tempfile = "3"

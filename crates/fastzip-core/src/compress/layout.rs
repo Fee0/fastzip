@@ -4,15 +4,9 @@ use std::collections::BTreeMap;
 use super::scan::ScannedEntry;
 use super::worker::{CompressedBlock, CompressedUnit, UnitContent};
 use crate::format::{
-    ArchiveOffset, BlockRecord, BlockSize, CompressedLen, EncodedContent, IndexedFile, Method,
-    SizesPlacement, put_archive_end, put_index,
+    ArchiveOffset, BlockRecord, CompressedLen, EncodedContent, EntryDescription, IndexedFile,
+    Method, SizesPlacement, put_archive_end, put_index,
 };
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum LargeFileHeaders {
-    FilledInAfterContent,
-    BeforeContentWithDescriptor,
-}
 
 pub(super) struct PlacedBytes {
     pub(super) offset: ArchiveOffset,
@@ -25,6 +19,7 @@ struct FinishedEntry {
     offset: ArchiveOffset,
     content: EncodedContent,
     sizes: SizesPlacement,
+    corrected_description: Option<EntryDescription>,
 }
 
 struct OpenFile {
@@ -36,7 +31,7 @@ struct OpenFile {
 
 pub(super) struct Layout<'s> {
     entries: &'s [ScannedEntry<'s>],
-    headers: LargeFileHeaders,
+    large_file_sizes: SizesPlacement,
     next_unit: usize,
     waiting: BTreeMap<usize, CompressedUnit>,
     end: ArchiveOffset,
@@ -46,10 +41,10 @@ pub(super) struct Layout<'s> {
 }
 
 impl<'s> Layout<'s> {
-    pub(super) fn new(entries: &'s [ScannedEntry<'s>], headers: LargeFileHeaders) -> Self {
+    pub(super) fn new(entries: &'s [ScannedEntry<'s>], large_file_sizes: SizesPlacement) -> Self {
         Self {
             entries,
-            headers,
+            large_file_sizes,
             next_unit: 0,
             waiting: BTreeMap::new(),
             end: ArchiveOffset::default(),
@@ -73,6 +68,7 @@ impl<'s> Layout<'s> {
                             offset: start.after(packed.offset_in_unit),
                             content: packed.content,
                             sizes: SizesPlacement::InHeader,
+                            corrected_description: packed.corrected_description,
                         }));
                     self.append(unit.bytes, true, &mut placed);
                 }
@@ -98,37 +94,9 @@ impl<'s> Layout<'s> {
         bytes: Vec<u8>,
         placed: &mut Vec<PlacedBytes>,
     ) {
-        let description = &self.entries[block.entry].description;
-        if block.is_first {
-            self.open_file = Some(OpenFile {
-                header_offset: self.end,
-                compressed: 0,
-                crc: Crc32::default(),
-                blocks: Vec::new(),
-            });
-            match self.headers {
-                LargeFileHeaders::FilledInAfterContent => {
-                    self.end = self.end.after(description.local_header_len() as u64);
-                }
-                LargeFileHeaders::BeforeContentWithDescriptor => {
-                    let unknown = EncodedContent {
-                        method: block.method,
-                        crc32: 0,
-                        compressed: CompressedLen(0),
-                    };
-                    let mut header = Vec::new();
-                    description.put_local_header(
-                        &unknown,
-                        SizesPlacement::InDescriptorAfterContent,
-                        &mut header,
-                    );
-                    self.append(header, false, placed);
-                }
-            }
-        }
-
-        let Some(mut open) = self.open_file.take() else {
-            unreachable!("the first block of a file opens it");
+        let mut open = match self.open_file.take() {
+            Some(open) => open,
+            None => self.start_file(&block, placed),
         };
         open.compressed += bytes.len() as u64;
         open.blocks.push(BlockRecord {
@@ -144,6 +112,32 @@ impl<'s> Layout<'s> {
         }
     }
 
+    fn start_file(&mut self, first: &CompressedBlock, placed: &mut Vec<PlacedBytes>) -> OpenFile {
+        let description = &self.entries[first.entry].description;
+        let open = OpenFile {
+            header_offset: self.end,
+            compressed: 0,
+            crc: Crc32::default(),
+            blocks: Vec::new(),
+        };
+        match self.large_file_sizes {
+            SizesPlacement::InHeader => {
+                self.end = self.end.after(description.local_header_len() as u64);
+            }
+            SizesPlacement::InDescriptorAfterContent => {
+                let unknown = EncodedContent {
+                    method: first.method,
+                    crc32: 0,
+                    compressed: CompressedLen(0),
+                };
+                let mut header = Vec::new();
+                description.put_local_header(&unknown, self.large_file_sizes, &mut header);
+                self.append(header, false, placed);
+            }
+        }
+        open
+    }
+
     fn finish_file(
         &mut self,
         block: CompressedBlock,
@@ -157,22 +151,20 @@ impl<'s> Layout<'s> {
             compressed: CompressedLen(open.compressed),
         };
         let mut bytes = Vec::new();
-        let sizes = match self.headers {
-            LargeFileHeaders::FilledInAfterContent => {
+        match self.large_file_sizes {
+            SizesPlacement::InHeader => {
                 description.put_local_header(&content, SizesPlacement::InHeader, &mut bytes);
                 placed.push(PlacedBytes {
                     offset: open.header_offset,
                     bytes,
                     completes_unit: false,
                 });
-                SizesPlacement::InHeader
             }
-            LargeFileHeaders::BeforeContentWithDescriptor => {
+            SizesPlacement::InDescriptorAfterContent => {
                 description.put_descriptor(&content, &mut bytes);
                 self.append(bytes, false, placed);
-                SizesPlacement::InDescriptorAfterContent
             }
-        };
+        }
         if block.method == Method::Deflated {
             self.indexed.push(IndexedFile {
                 header_offset: open.header_offset,
@@ -185,16 +177,32 @@ impl<'s> Layout<'s> {
             entry: block.entry,
             offset: open.header_offset,
             content,
-            sizes,
+            sizes: self.large_file_sizes,
+            corrected_description: None,
         });
+    }
+
+    pub(super) fn packed_bytes(&self) -> u64 {
+        self.finished
+            .iter()
+            .map(|finished| self.description_of(finished).size.0)
+            .sum()
+    }
+
+    fn description_of<'a>(&'a self, finished: &'a FinishedEntry) -> &'a EntryDescription {
+        finished
+            .corrected_description
+            .as_ref()
+            .unwrap_or(&self.entries[finished.entry].description)
     }
 
     pub(super) fn into_archive_end(self) -> PlacedBytes {
         let mut bytes = Vec::new();
-        put_index(&self.indexed, BlockSize::STANDARD, &mut bytes);
+        put_index(&self.indexed, &mut bytes);
         let index_len = bytes.len();
         for finished in &self.finished {
-            self.entries[finished.entry].description.put_central_header(
+            let description = self.description_of(finished);
+            description.put_central_header(
                 &finished.content,
                 finished.sizes,
                 finished.offset,

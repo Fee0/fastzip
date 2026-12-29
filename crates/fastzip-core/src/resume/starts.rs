@@ -51,7 +51,7 @@ impl PieceStarts {
     }
 
     pub(crate) fn of(&self, piece: usize, stream: &impl CompressedStream) -> Option<BitPosition> {
-        *self.found[piece].get_or_init(|| {
+        *self.found.get(piece)?.get_or_init(|| {
             if piece == 0 {
                 Some(BitPosition::default())
             } else {

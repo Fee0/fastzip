@@ -1,8 +1,10 @@
 use std::ops::Range;
 
+use crate::checksum::crc32;
+
 use super::bytes::{Cursor, PutLittleEndian};
 use super::name::{self, Backslash, EntryName};
-use super::zip64::{ZIP64_EXTRA_ID, ZipField32, is_escaped_u32};
+use super::zip64::{VERSION_ZIP64, ZIP64_EXTRA_ID, ZipField32, is_escaped_u32};
 use super::{ArchiveOffset, CompressedLen, FormatError, Timestamp, UncompressedLen};
 
 const LOCAL_SIGNATURE: u32 = 0x0403_4B50;
@@ -11,11 +13,12 @@ const DESCRIPTOR_SIGNATURE: u32 = 0x0807_4B50;
 pub(crate) const LOCAL_HEADER_FIXED_LEN: usize = 30;
 const EXTRA_FIELD_HEADER_LEN: usize = 4;
 const LOCAL_ZIP64_EXTRA_LEN: usize = EXTRA_FIELD_HEADER_LEN + 16;
+const UNICODE_NAME_EXTRA_ID: u16 = 0x7075;
+const UNICODE_NAME_VERSION: u8 = 1;
 const TIMESTAMP_EXTRA_ID: u16 = 0x5455;
 const TIMESTAMP_EXTRA_LEN: u16 = 5;
 const TIMESTAMP_HAS_MODIFIED: u8 = 1;
 const VERSION_DEFLATE: u16 = 20;
-const VERSION_ZIP64: u16 = 45;
 const CREATED_ON_DOS: u16 = 0;
 const CREATED_ON_UNIX: u16 = 3;
 const CREATED_ON_NTFS: u16 = 10;
@@ -281,18 +284,20 @@ impl ClaimedEntry {
         let _internal_attributes = cursor.u16()?;
         let external_attributes = cursor.u32()?;
         let offset_field = cursor.u32()?;
+        let raw_name = cursor.take(name_len.into())?;
+        let extra = cursor.take(extra_len.into())?;
+        let unicode_name = unicode_name(extra, raw_name);
         let name_start = names.len();
         name::decode_onto(
             names,
-            cursor.take(name_len.into())?,
-            flags & FLAG_UTF8 != 0,
+            unicode_name.unwrap_or(raw_name),
+            unicode_name.is_some() || flags & FLAG_UTF8 != 0,
             match made_by >> 8 {
                 CREATED_ON_DOS | CREATED_ON_NTFS => Backslash::Separator,
                 _ => Backslash::Character,
             },
         );
         let name = name_start..names.len();
-        let extra = cursor.take(extra_len.into())?;
         cursor.skip(comment_len.into())?;
 
         let mut sizes = Zip64Fields {
@@ -322,6 +327,24 @@ impl ClaimedEntry {
             is_encrypted: flags & FLAG_ENCRYPTED != 0,
         })
     }
+}
+
+fn unicode_name<'a>(extra: &'a [u8], raw_name: &[u8]) -> Option<&'a [u8]> {
+    if raw_name.is_empty() || extra.is_empty() {
+        return None;
+    }
+    let mut fields = Cursor::new(extra);
+    while let (Ok(id), Ok(len)) = (fields.u16(), fields.u16()) {
+        let data = fields.take(len.into()).ok()?;
+        if id == UNICODE_NAME_EXTRA_ID
+            && let [UNICODE_NAME_VERSION, a, b, c, d, name @ ..] = data
+        {
+            let is_current = u32::from_le_bytes([*a, *b, *c, *d]) == crc32(raw_name);
+            return (is_current && !name.is_empty() && std::str::from_utf8(name).is_ok())
+                .then_some(name);
+        }
+    }
+    None
 }
 
 fn kind_of(name: &str, unix_mode: Option<u32>, external_attributes: u32) -> EntryKind {
@@ -391,4 +414,27 @@ pub(crate) fn content_start_in_local_entry(entry: &[u8]) -> Result<usize, Format
     let name_len = cursor.u16()?;
     let extra_len = cursor.u16()?;
     Ok(LOCAL_HEADER_FIXED_LEN + usize::from(name_len) + usize::from(extra_len))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn unicode_extra(raw_name: &[u8], name: &str) -> Vec<u8> {
+        let mut extra = vec![0xFE, 0xCA, 0, 0];
+        extra.put_u16(UNICODE_NAME_EXTRA_ID);
+        extra.put_u16(name.len() as u16 + 5);
+        extra.push(UNICODE_NAME_VERSION);
+        extra.put_u32(crc32(raw_name));
+        extra.extend_from_slice(name.as_bytes());
+        extra
+    }
+
+    #[test]
+    fn a_unicode_name_counts_only_while_it_belongs_to_the_raw_name() {
+        let extra = unicode_extra(b"_re.txt", "øre.txt");
+        assert_eq!(unicode_name(&extra, b"_re.txt"), Some("øre.txt".as_bytes()));
+        assert_eq!(unicode_name(&extra, b"renamed.txt"), None);
+        assert_eq!(unicode_name(&extra[..10], b"_re.txt"), None);
+    }
 }

@@ -19,6 +19,8 @@ const MAX_THREADS: u64 = 1024;
 pub struct Arguments {
     #[command(subcommand)]
     pub command: Command,
+    #[arg(long, global = true, help = "Write one JSON object per line")]
+    json: bool,
 }
 
 #[derive(Subcommand)]
@@ -36,15 +38,9 @@ pub enum Command {
     Test(TestArguments),
 }
 
-impl Command {
+impl Arguments {
     pub fn output_format(&self) -> OutputFormat {
-        let json = match self {
-            Self::Compress(arguments) => arguments.common.json,
-            Self::Extract(arguments) => arguments.common.json,
-            Self::List(arguments) => arguments.json,
-            Self::Test(arguments) => arguments.common.json,
-        };
-        if json {
+        if self.json {
             OutputFormat::Json
         } else {
             OutputFormat::Text
@@ -126,8 +122,6 @@ pub struct ExtractArguments {
 pub struct ListArguments {
     #[arg(help = "Archive to list")]
     pub archive: PathBuf,
-    #[arg(long, help = "Write one JSON object per line")]
-    pub json: bool,
 }
 
 #[derive(Args)]
@@ -148,8 +142,6 @@ pub struct CommonArguments {
         help = "Number of threads [default: all]"
     )]
     pub threads: Option<u64>,
-    #[arg(long, help = "Write one JSON object per line")]
-    pub json: bool,
 }
 
 impl CommonArguments {

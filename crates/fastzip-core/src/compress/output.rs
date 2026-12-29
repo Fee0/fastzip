@@ -5,20 +5,24 @@ use std::sync::Mutex;
 
 use tempfile::NamedTempFile;
 
-use super::layout::{LargeFileHeaders, PlacedBytes};
+use super::layout::PlacedBytes;
 use crate::error::{Action, IoContext};
-use crate::storage::PositionalFile;
+use crate::format::SizesPlacement;
+use crate::storage::{PositionalFile, renamable, temporary_file_beside};
+use crate::sync::IgnorePoison;
 use crate::{Error, ExistingFiles};
 
+const ARCHIVE_PERMISSIONS: u32 = 0o666;
+
 pub(super) trait ArchiveOutput: Sync {
-    const LARGE_FILE_HEADERS: LargeFileHeaders;
+    const LARGE_FILE_SIZES: SizesPlacement;
     const MAX_WRITERS: usize;
 
     fn write(&self, placed: &PlacedBytes) -> io::Result<()>;
 }
 
 impl ArchiveOutput for File {
-    const LARGE_FILE_HEADERS: LargeFileHeaders = LargeFileHeaders::FilledInAfterContent;
+    const LARGE_FILE_SIZES: SizesPlacement = SizesPlacement::InHeader;
     const MAX_WRITERS: usize = 4;
 
     fn write(&self, placed: &PlacedBytes) -> io::Result<()> {
@@ -38,21 +42,16 @@ impl<W: Write + Send> StreamOutput<W> {
     }
 
     pub(super) fn into_inner(self) -> W {
-        self.writer
-            .into_inner()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.writer.into_inner().ignore_poison()
     }
 }
 
 impl<W: Write + Send> ArchiveOutput for StreamOutput<W> {
-    const LARGE_FILE_HEADERS: LargeFileHeaders = LargeFileHeaders::BeforeContentWithDescriptor;
+    const LARGE_FILE_SIZES: SizesPlacement = SizesPlacement::InDescriptorAfterContent;
     const MAX_WRITERS: usize = 1;
 
     fn write(&self, placed: &PlacedBytes) -> io::Result<()> {
-        self.writer
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .write_all(&placed.bytes)
+        self.writer.lock().ignore_poison().write_all(&placed.bytes)
     }
 }
 
@@ -63,17 +62,8 @@ pub(super) struct PendingArchive {
 
 impl PendingArchive {
     pub(super) fn beside(destination: &Path) -> Result<Self, Error> {
-        let folder = match destination.parent() {
-            Some(parent) if !parent.as_os_str().is_empty() => parent,
-            _ => Path::new("."),
-        };
-        let mut builder = tempfile::Builder::new();
-        builder.prefix(".fastzip-").suffix(".tmp");
-        #[cfg(unix)]
-        builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
         Ok(Self {
-            file: builder
-                .tempfile_in(folder)
+            file: temporary_file_beside(destination, ARCHIVE_PERMISSIONS)
                 .during(Action::Create, destination)?,
             destination: destination.to_path_buf(),
         })
@@ -84,11 +74,10 @@ impl PendingArchive {
     }
 
     pub(super) fn commit(self, existing: ExistingFiles) -> Result<(), Error> {
+        let destination = renamable(&self.destination).during(Action::Create, &self.destination)?;
         let outcome = match existing {
-            ExistingFiles::Overwrite => self.file.persist(&self.destination),
-            ExistingFiles::Fail | ExistingFiles::Skip => {
-                self.file.persist_noclobber(&self.destination)
-            }
+            ExistingFiles::Overwrite => self.file.persist(&destination),
+            ExistingFiles::Fail | ExistingFiles::Skip => self.file.persist_noclobber(&destination),
         };
         match outcome {
             Ok(_) => Ok(()),

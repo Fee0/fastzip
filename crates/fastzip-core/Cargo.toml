@@ -4,6 +4,7 @@ description = "Parallel ZIP compression and extraction in pure Rust"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+publish = false
 
 [lints]
 workspace = true

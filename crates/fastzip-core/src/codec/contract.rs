@@ -1,28 +1,6 @@
 use super::sirocco::{SiroccoCompressor, SiroccoDecompressor};
 use super::*;
-
-pub(crate) fn random_bytes(len: usize) -> Vec<u8> {
-    let mut state = 0x9E37_79B9_7F4A_7C15_u64;
-    std::iter::repeat_with(|| {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
-        (state >> 32) as u8
-    })
-    .take(len)
-    .collect()
-}
-
-pub(crate) fn repetitive_text(len: usize) -> Vec<u8> {
-    let mut text = Vec::with_capacity(len + 64);
-    let mut line = 0_u32;
-    while text.len() < len {
-        line = line.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-        text.extend_from_slice(format!("line {} says hello\n", line >> 20).as_bytes());
-    }
-    text.truncate(len);
-    text
-}
+use crate::test_support::{random_bytes, repetitive_text};
 
 struct StoreOnly;
 

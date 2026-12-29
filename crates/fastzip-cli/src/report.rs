@@ -1,5 +1,6 @@
-use std::io::{self, IsTerminal, Write};
-use std::sync::{Mutex, MutexGuard};
+use std::fmt::Display;
+use std::io::{self, BufWriter, IsTerminal, Write};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, SecondsFormat};
@@ -7,7 +8,7 @@ use fastzip_core::{Entry, Event};
 use serde::Serialize;
 
 use crate::failure::{Failure, FailureKind};
-use crate::text::{format_size, without_control_characters};
+use crate::text::{bytes_per_second, format_size, table_row, without_control_characters};
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 const LONGEST_SHOWN_ENTRY: usize = 40;
@@ -86,6 +87,7 @@ pub struct Reporter {
     format: OutputFormat,
     shows_progress_line: bool,
     progress: Mutex<ProgressState>,
+    output_failure: OnceLock<io::Error>,
 }
 
 impl Reporter {
@@ -99,6 +101,7 @@ impl Reporter {
                 last_shown: None,
                 is_line_visible: false,
             }),
+            output_failure: OnceLock::new(),
         }
     }
 
@@ -109,20 +112,33 @@ impl Reporter {
     }
 
     fn json(&self, message: Message<'_>) {
-        let line = Line {
-            v: PROTOCOL_VERSION,
-            message,
-        };
-        if let Ok(text) = serde_json::to_string(&line) {
-            self.print(&text);
+        self.print(&json_line(message));
+    }
+
+    fn print(&self, line: &str) {
+        self.print_all([line]);
+    }
+
+    fn print_all(&self, lines: impl IntoIterator<Item = impl Display>) {
+        if self.output_failure.get().is_some() {
+            return;
+        }
+        self.clear_progress_line();
+        let mut output = BufWriter::new(io::stdout().lock());
+        let written = lines
+            .into_iter()
+            .try_for_each(|line| writeln!(output, "{line}"))
+            .and_then(|()| output.flush());
+        if let Err(error) = written {
+            drop(output.into_parts());
+            let _ = self.output_failure.set(error);
         }
     }
 
-    pub fn print(&self, line: &str) {
-        self.clear_progress_line();
-        let written = writeln!(io::stdout().lock(), "{line}");
-        if written.is_err_and(|error| error.kind() == io::ErrorKind::BrokenPipe) {
-            std::process::exit(0);
+    pub fn refuse_incomplete_output(&self) -> Result<(), Failure> {
+        match self.output_failure.get() {
+            Some(error) if error.kind() != io::ErrorKind::BrokenPipe => Err(Failure::output(error)),
+            _ => Ok(()),
         }
     }
 
@@ -170,8 +186,7 @@ impl Reporter {
         state.last_shown = Some(Instant::now());
         state.is_line_visible = self.shows_progress_line;
         let total_bytes = state.total_bytes;
-        let seconds = state.started.elapsed().as_secs_f64();
-        let bytes_per_second = (bytes as f64 / seconds.max(f64::EPSILON)) as u64;
+        let bytes_per_second = bytes_per_second(bytes, state.started.elapsed());
         if self.format == OutputFormat::Text {
             let percent = (bytes * 100).checked_div(total_bytes).unwrap_or(100);
             let name: String = without_control_characters(entry)
@@ -194,36 +209,15 @@ impl Reporter {
         });
     }
 
-    pub fn list_started(&self, total_bytes: u64) {
-        match self.format {
-            OutputFormat::Json => self.json(Message::Start { total_bytes }),
-            OutputFormat::Text => self.print(&format!(
-                "{:>14} {:>14}  {:16}  name",
-                "size", "compressed", "modified"
-            )),
-        }
-    }
-
-    pub fn entry(&self, entry: &Entry) {
-        let modified = entry.modified().map(DateTime::<Local>::from);
-        match self.format {
-            OutputFormat::Json => self.json(Message::Entry {
-                name: entry.name(),
-                size: entry.size(),
-                compressed_size: entry.compressed_size(),
-                modified: modified.map(|time| time.to_rfc3339_opts(SecondsFormat::Secs, false)),
-                encrypted: entry.is_encrypted(),
-            }),
-            OutputFormat::Text => self.print(&format!(
-                "{:>14} {:>14}  {:16}  {}",
-                entry.size(),
-                entry.compressed_size(),
-                modified.map_or_else(String::new, |time| time
-                    .format("%Y-%m-%d %H:%M")
-                    .to_string()),
-                without_control_characters(entry.name())
-            )),
-        }
+    pub fn list(&self, entries: &[Entry], total_bytes: u64) {
+        let (first_line, entry_line): (_, fn(&Entry) -> String) = match self.format {
+            OutputFormat::Json => (json_line(Message::Start { total_bytes }), entry_as_json),
+            OutputFormat::Text => (
+                table_row("size", "compressed", "modified", "name"),
+                entry_as_table_row,
+            ),
+        };
+        self.print_all(std::iter::once(first_line).chain(entries.iter().map(entry_line)));
     }
 
     pub fn warning(&self, message: &str) {
@@ -236,15 +230,17 @@ impl Reporter {
     }
 
     pub fn failure(&self, failure: &Failure) {
-        match self.format {
-            OutputFormat::Json => self.json(Message::Error {
+        if self.format == OutputFormat::Json {
+            self.json(Message::Error {
                 code: failure.kind,
                 message: failure.to_string(),
-            }),
-            OutputFormat::Text => self.print_error(&format!(
+            });
+        }
+        if self.format == OutputFormat::Text || self.output_failure.get().is_some() {
+            self.print_error(&format!(
                 "error: {}",
                 without_control_characters(&failure.to_string())
-            )),
+            ));
         }
     }
 
@@ -257,4 +253,37 @@ impl Reporter {
             OutputFormat::Text => self.print(&without_control_characters(summary)),
         }
     }
+}
+
+fn json_line(message: Message<'_>) -> String {
+    let line = Line {
+        v: PROTOCOL_VERSION,
+        message,
+    };
+    serde_json::to_string(&line).expect("messages have only text keys")
+}
+
+fn local_time(entry: &Entry) -> Option<DateTime<Local>> {
+    entry.modified().map(DateTime::from)
+}
+
+fn entry_as_json(entry: &Entry) -> String {
+    json_line(Message::Entry {
+        name: entry.name(),
+        size: entry.size(),
+        compressed_size: entry.compressed_size(),
+        modified: local_time(entry).map(|time| time.to_rfc3339_opts(SecondsFormat::Secs, false)),
+        encrypted: entry.is_encrypted(),
+    })
+}
+
+fn entry_as_table_row(entry: &Entry) -> String {
+    table_row(
+        entry.size(),
+        entry.compressed_size(),
+        local_time(entry).map_or_else(String::new, |time| {
+            time.format("%Y-%m-%d %H:%M").to_string()
+        }),
+        without_control_characters(entry.name()),
+    )
 }

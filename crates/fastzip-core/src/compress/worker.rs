@@ -1,19 +1,22 @@
-use crate::checksum::{Crc32, crc32};
+use crate::checksum::Crc32;
 use std::fs::File;
 use std::ops::Range;
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use super::plan::{LargeFile, WorkUnit};
-use super::scan::{Content, ScannedEntry};
+use super::scan::{Content, ScannedEntry, modified_time};
 use crate::codec::{
     BlockCompressor, BlockPosition, IncompressibleProbe, SAMPLE_LEN_BYTES, compress_or_store,
     put_stored_block,
 };
 use crate::error::{Action, IoContext};
 use crate::format::{
-    BlockSize, CompressedLen, EncodedContent, Method, SizesPlacement, UncompressedLen,
+    BlockSize, CompressedLen, EncodedContent, EntryDescription, Method, SizesPlacement,
+    UncompressedLen,
 };
-use crate::storage::PositionalFile;
-use crate::{Error, Level};
+use crate::storage::{PositionalFile, independent_handle};
+use crate::{CancelToken, Error, Level};
 
 const SAMPLES_PER_LARGE_FILE: u64 = 16;
 
@@ -31,12 +34,12 @@ pub(super) struct PackedEntry {
     pub(super) entry: usize,
     pub(super) offset_in_unit: u64,
     pub(super) content: EncodedContent,
+    pub(super) corrected_description: Option<EntryDescription>,
 }
 
 pub(super) struct CompressedBlock {
     pub(super) entry: usize,
     pub(super) method: Method,
-    pub(super) is_first: bool,
     pub(super) is_last: bool,
     pub(super) crc: Crc32,
 }
@@ -47,6 +50,13 @@ pub(super) struct Worker<'s, C> {
     compressor: Option<C>,
     probe: IncompressibleProbe<C>,
     read_buffer: Vec<u8>,
+    cancel: &'s CancelToken,
+    own_handle: Option<OwnHandle>,
+}
+
+struct OwnHandle {
+    entry: usize,
+    file: Arc<File>,
 }
 
 impl<'s, C: BlockCompressor> Worker<'s, C> {
@@ -54,6 +64,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         entries: &'s [ScannedEntry<'s>],
         large_files: &'s [LargeFile],
         level: Level,
+        cancel: &'s CancelToken,
     ) -> Self {
         Self {
             entries,
@@ -61,6 +72,8 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
             compressor: level.effort().map(C::new),
             probe: IncompressibleProbe::new(),
             read_buffer: vec![0; BlockSize::STANDARD.bytes()],
+            cancel,
+            own_handle: None,
         }
     }
 
@@ -70,7 +83,10 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         bytes: Vec<u8>,
     ) -> Result<CompressedUnit, Error> {
         match unit {
-            WorkUnit::Batch(entries) => self.compress_batch(entries.clone(), bytes),
+            WorkUnit::Batch(entries) => {
+                self.own_handle = None;
+                self.compress_batch(entries.clone(), bytes)
+            }
             WorkUnit::Block { large_file, block } => {
                 self.compress_block(&self.large_files[*large_file], *block, bytes)
             }
@@ -85,11 +101,18 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         let mut packed = Vec::with_capacity(range.len());
         for entry in range {
             let offset_in_unit = bytes.len() as u64;
-            let content = self.pack_entry(&self.entries[entry], &mut bytes)?;
+            let scanned = &self.entries[entry];
+            let source = BlockSource::open(scanned)?;
+            let corrected_description = source.corrected(&scanned.description)?;
+            let description = corrected_description
+                .as_ref()
+                .unwrap_or(&scanned.description);
+            let content = self.pack_entry(description, &source, &mut bytes)?;
             packed.push(PackedEntry {
                 entry,
                 offset_in_unit,
                 content,
+                corrected_description,
             });
         }
         Ok(CompressedUnit {
@@ -100,44 +123,21 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
 
     fn pack_entry(
         &mut self,
-        entry: &ScannedEntry<'_>,
+        description: &EntryDescription,
+        source: &BlockSource<'_>,
         bytes: &mut Vec<u8>,
     ) -> Result<EncodedContent, Error> {
-        let description = &entry.description;
-        let input = match &entry.content {
-            Content::Nothing => &[][..],
-            Content::Memory(content) => content,
-            Content::File(path) => {
-                let buffer = &mut self.read_buffer[..description.size.0 as usize];
-                let file = File::open(path).during(Action::Read, path)?;
-                let len = file.read_up_to(buffer, 0).during(Action::Read, path)?;
-                if len < buffer.len() {
-                    return Err(Error::ChangedWhileReading(path.clone()));
-                }
-                buffer
-            }
-        };
-
         let header_start = bytes.len();
         let content_start = header_start + description.local_header_len();
         bytes.resize(content_start, 0);
-        let is_deflated = match &mut self.compressor {
-            Some(compressor) if !input.is_empty() && !self.probe.finds_no_savings_in(input) => {
-                compressor.compress_block(input, BlockPosition::Last, bytes);
-                bytes.len() - content_start < input.len()
-            }
-            _ => false,
-        };
-        let method = if is_deflated {
-            Method::Deflated
+        let (method, crc) = if BlockSize::STANDARD.count_in(description.size) > 1 {
+            self.pack_blocks(description.size, source, bytes)?
         } else {
-            bytes.truncate(content_start);
-            bytes.extend_from_slice(input);
-            Method::Stored
+            self.pack_whole(description.size, source, bytes)?
         };
         let content = EncodedContent {
             method,
-            crc32: crc32(input),
+            crc32: crc.value(),
             compressed: CompressedLen((bytes.len() - content_start) as u64),
         };
 
@@ -145,6 +145,60 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         description.put_local_header(&content, SizesPlacement::InHeader, &mut header);
         bytes[header_start..content_start].copy_from_slice(&header);
         Ok(content)
+    }
+
+    fn pack_whole(
+        &mut self,
+        size: UncompressedLen,
+        source: &BlockSource<'_>,
+        bytes: &mut Vec<u8>,
+    ) -> Result<(Method, Crc32), Error> {
+        let input = source.read(0, size.0 as usize, &mut self.read_buffer)?;
+        let content_start = bytes.len();
+        let crc = Crc32::of(input);
+        if let Some(compressor) = &mut self.compressor
+            && !input.is_empty()
+            && !self.probe.finds_no_savings_in(input)
+        {
+            compressor.compress_block(input, BlockPosition::Last, bytes);
+            if bytes.len() - content_start < input.len() {
+                return Ok((Method::Deflated, crc));
+            }
+            bytes.truncate(content_start);
+        }
+        bytes.extend_from_slice(input);
+        Ok((Method::Stored, crc))
+    }
+
+    fn pack_blocks(
+        &mut self,
+        size: UncompressedLen,
+        source: &BlockSource<'_>,
+        bytes: &mut Vec<u8>,
+    ) -> Result<(Method, Crc32), Error> {
+        let method = match self.compressor {
+            None => Method::Stored,
+            Some(_) => Method::Deflated,
+        };
+        let block_count = BlockSize::STANDARD.count_in(size);
+        let mut crc = Crc32::default();
+        for block in 0..block_count {
+            self.cancel.check()?;
+            let start = BlockSize::STANDARD.start_of(block);
+            let len = BlockSize::STANDARD.len_of(block, size);
+            let input = source.read(start, len, &mut self.read_buffer)?;
+            crc.append(Crc32::of(input));
+            let position = BlockPosition::of(block, block_count);
+            append_block(
+                input,
+                position,
+                method,
+                &mut self.compressor,
+                &mut self.probe,
+                bytes,
+            );
+        }
+        Ok((method, crc))
     }
 
     fn compress_block(
@@ -155,7 +209,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
     ) -> Result<CompressedUnit, Error> {
         let entry = &self.entries[large_file.entry];
         let size = entry.description.size;
-        let source = BlockSource::open(entry)?;
+        let source = self.source_of_block(large_file, entry)?;
         let method = match self.compressor {
             None => Method::Stored,
             Some(_) => large_file.method_or_decide(|| self.choose_method(&source, size))?,
@@ -166,26 +220,47 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         let position = BlockPosition::of(block, large_file.block_count);
 
         let crc = Crc32::of(input);
-        match (&mut self.compressor, method) {
-            (Some(compressor), Method::Deflated) => {
-                if self.probe.finds_no_savings_in(input) {
-                    put_stored_block(input, position, &mut bytes);
-                } else {
-                    compress_or_store(compressor, input, position, &mut bytes);
-                }
-            }
-            _ => bytes.extend_from_slice(input),
-        }
+        append_block(
+            input,
+            position,
+            method,
+            &mut self.compressor,
+            &mut self.probe,
+            &mut bytes,
+        );
         Ok(CompressedUnit {
             bytes,
             content: UnitContent::Block(CompressedBlock {
                 entry: large_file.entry,
                 method,
-                is_first: block == 0,
                 is_last: position == BlockPosition::Last,
                 crc,
             }),
         })
+    }
+
+    fn source_of_block(
+        &mut self,
+        large_file: &LargeFile,
+        entry: &'s ScannedEntry<'_>,
+    ) -> Result<BlockSource<'s>, Error> {
+        let Content::File(path) = &entry.content else {
+            return BlockSource::open(entry);
+        };
+        let shared =
+            large_file.file_for_one_block(|| File::open(path).during(Action::Read, path))?;
+        let file = match &self.own_handle {
+            Some(own) if own.entry == large_file.entry => Arc::clone(&own.file),
+            _ => {
+                let file = independent_handle(&shared).map_or(shared, Arc::new);
+                self.own_handle = Some(OwnHandle {
+                    entry: large_file.entry,
+                    file: Arc::clone(&file),
+                });
+                file
+            }
+        };
+        Ok(BlockSource::File(file, path))
     }
 
     fn choose_method(
@@ -205,9 +280,29 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
     }
 }
 
+fn append_block<C: BlockCompressor>(
+    input: &[u8],
+    position: BlockPosition,
+    method: Method,
+    compressor: &mut Option<C>,
+    probe: &mut IncompressibleProbe<C>,
+    bytes: &mut Vec<u8>,
+) {
+    match (compressor, method) {
+        (Some(compressor), Method::Deflated) => {
+            if probe.finds_no_savings_in(input) {
+                put_stored_block(input, position, bytes);
+            } else {
+                compress_or_store(compressor, input, position, bytes);
+            }
+        }
+        _ => bytes.extend_from_slice(input),
+    }
+}
+
 enum BlockSource<'a> {
     Memory(&'a [u8]),
-    File(File, &'a std::path::PathBuf),
+    File(Arc<File>, &'a PathBuf),
 }
 
 impl<'a> BlockSource<'a> {
@@ -215,8 +310,25 @@ impl<'a> BlockSource<'a> {
         Ok(match &entry.content {
             Content::Nothing => Self::Memory(&[]),
             Content::Memory(content) => Self::Memory(content),
-            Content::File(path) => Self::File(File::open(path).during(Action::Read, path)?, path),
+            Content::File(path) => {
+                Self::File(Arc::new(File::open(path).during(Action::Read, path)?), path)
+            }
         })
+    }
+
+    fn corrected(&self, listed: &EntryDescription) -> Result<Option<EntryDescription>, Error> {
+        let Self::File(file, path) = self else {
+            return Ok(None);
+        };
+        let current = file.metadata().during(Action::Read, path)?;
+        let size = UncompressedLen(current.len());
+        let modified = modified_time(&current);
+        let is_outdated = size != listed.size || modified != listed.modified;
+        Ok(is_outdated.then(|| EntryDescription {
+            size,
+            modified,
+            ..listed.clone()
+        }))
     }
 
     fn read<'b>(&self, start: u64, len: usize, buffer: &'b mut [u8]) -> Result<&'b [u8], Error>

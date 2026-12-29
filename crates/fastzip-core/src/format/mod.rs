@@ -6,11 +6,13 @@ mod index;
 mod name;
 mod quantities;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod timestamp;
 mod zip64;
 
 pub(crate) use checked::{CheckedEntry, check_entries};
+#[cfg(test)]
+pub(crate) use directory::EntryCount;
 pub(crate) use directory::{
     ClaimedDirectory, DirectoryLocation, LONGEST_ARCHIVE_END, locate_directory, parse_directory,
     put_archive_end,
@@ -36,8 +38,6 @@ pub enum FormatError {
     Truncated,
     #[error("the archive's file list is damaged")]
     DamagedDirectory,
-    #[error("the block index is damaged")]
-    DamagedIndex,
     #[error("a file's header is missing")]
     MissingLocalHeader,
     #[error("'{0}' overlaps with other data in the archive")]

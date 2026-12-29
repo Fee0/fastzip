@@ -4,17 +4,15 @@ mod splice;
 mod starts;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-pub(crate) use tests::words_in_random_order;
 
-pub(crate) use piece::{Filler, Piece, PieceBuffers, PieceEnd, PieceLimits, decode_piece};
+pub(crate) use piece::{Filler, Piece, PieceEnd, PieceLimits, decode_piece};
 pub(crate) use splice::{BlockBorder, ResumePoint};
 use starts::NearestStart;
 pub(crate) use starts::{PieceStarts, has_block_headers_throughout};
 
 use crate::Error;
+pub(crate) use crate::codec::HISTORY_LEN;
 
-pub(crate) const HISTORY_LEN: usize = 32 << 10;
 pub(crate) const READ_LEN: usize = 64 << 10;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -51,6 +49,16 @@ pub(crate) trait CompressedStream {
         buffer: &'b mut Vec<u8>,
     ) -> Result<&'b [u8], Error> {
         let len = (self.len() - start).min(longest as u64) as usize;
+        self.read(start, len, buffer)
+    }
+
+    fn read_until<'b>(
+        &'b self,
+        stop: u64,
+        start: u64,
+        buffer: &'b mut Vec<u8>,
+    ) -> Result<&'b [u8], Error> {
+        let len = (stop - start).min(READ_LEN as u64) as usize;
         self.read(start, len, buffer)
     }
 }

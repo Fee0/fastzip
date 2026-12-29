@@ -53,6 +53,24 @@ impl EntryName {
         Ok(Self(name))
     }
 
+    pub(crate) fn is_left_by_link_to(&self, target: &str) -> bool {
+        let target = Path::new(target);
+        let mut depth = self.0.matches('/').count();
+        target.has_root()
+            || target.components().any(|component| match component {
+                Component::Normal(_) => {
+                    depth += 1;
+                    false
+                }
+                Component::ParentDir if depth == 0 => true,
+                Component::ParentDir => {
+                    depth -= 1;
+                    false
+                }
+                _ => false,
+            })
+    }
+
     pub(crate) fn into_directory(mut self) -> Self {
         self.0.push('/');
         self
@@ -77,7 +95,7 @@ pub(super) fn decode_onto(
 ) {
     let start = names.len();
     match std::str::from_utf8(bytes) {
-        Ok(name) if is_marked_utf8 || name.is_ascii() => names.push_str(name),
+        Ok(name) => names.push_str(name),
         _ if is_marked_utf8 => names.push_str(&String::from_utf8_lossy(bytes)),
         _ => names.extend(bytes.iter().map(|&byte| decode_cp437(byte))),
     }
@@ -133,5 +151,17 @@ mod tests {
         decode_onto(&mut names, b"a\\b\\", false, Backslash::Separator);
         decode_onto(&mut names, b"c\\d", false, Backslash::Character);
         assert_eq!(names, "a/b/c\\d");
+    }
+
+    #[test]
+    fn unmarked_utf8_names_are_read_as_utf8() {
+        let mut names = String::new();
+        decode_onto(
+            &mut names,
+            "über/日本.txt".as_bytes(),
+            false,
+            Backslash::Character,
+        );
+        assert_eq!(names, "über/日本.txt");
     }
 }

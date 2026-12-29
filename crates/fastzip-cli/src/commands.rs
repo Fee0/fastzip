@@ -10,7 +10,7 @@ use crate::arguments::{
 };
 use crate::failure::Failure;
 use crate::report::{Reporter, Totals};
-use crate::text::format_size;
+use crate::text::{bytes_per_second, format_size, table_row};
 
 pub fn run(command: Command, reporter: &Reporter, cancel: &CancelToken) -> Result<(), Failure> {
     match command {
@@ -38,10 +38,10 @@ fn compress(
         .on_progress(|event| reporter.event(event));
     let FilterArguments { include, exclude } = &arguments.filters;
     for pattern in include {
-        compressor = compressor.include(forward_slashes(pattern));
+        compressor = compressor.include(pattern);
     }
     for pattern in exclude {
-        compressor = compressor.exclude(forward_slashes(pattern));
+        compressor = compressor.exclude(pattern);
     }
     let summary = compressor.compress(&arguments.inputs, &output)?;
     report_warnings(&summary.warnings, reporter);
@@ -86,10 +86,10 @@ fn extract(
         .on_progress(|event| reporter.event(event));
     let FilterArguments { include, exclude } = &arguments.filters;
     for pattern in include {
-        extractor = extractor.include(forward_slashes(pattern));
+        extractor = extractor.include(pattern);
     }
     for pattern in exclude {
-        extractor = extractor.exclude(forward_slashes(pattern));
+        extractor = extractor.exclude(pattern);
     }
     if arguments.timestamps {
         extractor = extractor.timestamps(Timestamps::Restore);
@@ -144,14 +144,9 @@ fn list(arguments: &ListArguments, reporter: &Reporter) -> Result<(), Failure> {
         totals.content_bytes = totals.content_bytes.saturating_add(entry.size());
         totals.archive_bytes = totals.archive_bytes.saturating_add(entry.compressed_size());
     }
-    reporter.list_started(totals.content_bytes);
-    for entry in archive.entries() {
-        reporter.entry(entry);
-    }
-    let text = format!(
-        "{:>14} {:>14}  {:16}  {} files",
-        totals.content_bytes, totals.archive_bytes, "", totals.files
-    );
+    reporter.list(archive.entries(), totals.content_bytes);
+    let files = format!("{} files", totals.files);
+    let text = table_row(totals.content_bytes, totals.archive_bytes, "", files);
     reporter.done(&text, started.elapsed(), totals);
     Ok(())
 }
@@ -190,17 +185,8 @@ fn report_warnings(warnings: &[Warning], reporter: &Reporter) {
 }
 
 fn time_and_speed(bytes: u64, elapsed: Duration) -> String {
-    let seconds = elapsed.as_secs_f64();
-    let speed = (bytes as f64 / seconds.max(f64::EPSILON)) as u64;
-    format!("in {seconds:.2} s ({}/s)", format_size(speed))
-}
-
-fn forward_slashes(pattern: &str) -> String {
-    if cfg!(windows) {
-        pattern.replace('\\', "/")
-    } else {
-        pattern.to_owned()
-    }
+    let speed = format_size(bytes_per_second(bytes, elapsed));
+    format!("in {:.2} s ({speed}/s)", elapsed.as_secs_f64())
 }
 
 fn default_archive(inputs: &[PathBuf]) -> Result<PathBuf, Failure> {
@@ -239,7 +225,11 @@ impl Destination {
 }
 
 fn default_folder(path: &Path, archive: &Archive<'_>) -> Result<Destination, Failure> {
-    let (Some(folder), Some(_)) = (path.file_stem(), path.extension()) else {
+    let named_folder = path
+        .file_stem()
+        .filter(|stem| Path::new(stem).file_name() == Some(*stem))
+        .filter(|stem| !(cfg!(windows) && stem.to_string_lossy().ends_with(' ')));
+    let (Some(folder), Some(_)) = (named_folder, path.extension()) else {
         return Err(Failure::usage(
             "this archive's name suggests no folder name: add -d FOLDER",
         ));

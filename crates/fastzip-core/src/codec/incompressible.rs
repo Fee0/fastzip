@@ -6,14 +6,14 @@ const SMALLEST_PROBED_INPUT: usize = SAMPLES_PER_BLOCK * SAMPLE_LEN_BYTES;
 const LEAST_SAVING_DIVISOR: usize = 100;
 
 pub(crate) struct IncompressibleProbe<C> {
-    fastest: C,
+    fastest: Option<C>,
     output: Vec<u8>,
 }
 
 impl<C: BlockCompressor> IncompressibleProbe<C> {
     pub(crate) fn new() -> Self {
         Self {
-            fastest: C::new(Effort::FASTEST),
+            fastest: None,
             output: Vec::new(),
         }
     }
@@ -26,6 +26,7 @@ impl<C: BlockCompressor> IncompressibleProbe<C> {
     pub(crate) fn sample_does_not_shrink(&mut self, sample: &[u8]) -> bool {
         self.output.clear();
         self.fastest
+            .get_or_insert_with(|| C::new(Effort::FASTEST))
             .compress_block(sample, BlockPosition::Last, &mut self.output);
         self.output.len() + sample.len() / LEAST_SAVING_DIVISOR > sample.len()
     }
@@ -43,7 +44,7 @@ fn evenly_spread_samples(block: &[u8]) -> impl Iterator<Item = &[u8]> {
 mod tests {
     use super::*;
     use crate::codec::DefaultCompressor;
-    use crate::codec::contract::{random_bytes, repetitive_text};
+    use crate::test_support::{random_bytes, repetitive_text};
 
     fn is_stored(block: &[u8]) -> bool {
         IncompressibleProbe::<DefaultCompressor>::new().finds_no_savings_in(block)

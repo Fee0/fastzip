@@ -1,10 +1,9 @@
 use std::ops::Range;
-use std::sync::{Mutex, MutexGuard};
 
 use super::{
-    BitPosition, BlockBorder, CompressedStream, HISTORY_LEN, NearestStart, PieceStarts, READ_LEN,
-    ResumePoint,
+    BitPosition, BlockBorder, CompressedStream, HISTORY_LEN, NearestStart, PieceStarts, ResumePoint,
 };
+use crate::buffers::BufferPool;
 use crate::codec::{CorruptData, StreamDecoder, StreamRest};
 
 const HISTORIES: [fn(usize) -> u8; 2] = [
@@ -28,6 +27,16 @@ pub(crate) struct PieceLimits {
     pub(crate) longest_output: usize,
 }
 
+impl PieceLimits {
+    pub(crate) fn usual_buffer_len(self) -> usize {
+        HISTORY_LEN + self.expected_output + BlockBorder::LONGEST_TEST_OUTPUT
+    }
+
+    fn longest_buffer_len(self) -> usize {
+        HISTORY_LEN + self.longest_output + BlockBorder::LONGEST_TEST_OUTPUT
+    }
+}
+
 struct Attempt<D> {
     decoder: D,
     output: Vec<u8>,
@@ -42,7 +51,7 @@ impl<D: StreamDecoder> Attempt<D> {
         mut output: Vec<u8>,
         limits: PieceLimits,
     ) -> Result<Self, CorruptData> {
-        let usual_len = HISTORY_LEN + limits.expected_output + BlockBorder::LONGEST_TEST_OUTPUT;
+        let usual_len = limits.usual_buffer_len();
         if output.len() < usual_len {
             output.resize(usual_len, 0);
         }
@@ -59,10 +68,10 @@ impl<D: StreamDecoder> Attempt<D> {
         &mut self,
         mut input: &[u8],
         rest: StreamRest,
-        longest_output: usize,
+        limits: PieceLimits,
     ) -> Result<(), CorruptData> {
         loop {
-            if self.is_done || self.filled > HISTORY_LEN + longest_output {
+            if self.is_done || self.filled > HISTORY_LEN + limits.longest_output {
                 return Err(CorruptData);
             }
             let progress = self.decoder.decode(input, rest, &mut self.output)?;
@@ -77,8 +86,11 @@ impl<D: StreamDecoder> Attempt<D> {
                 };
             }
             if progress.is_full {
-                let doubled = self.output.len() * 2;
-                self.output.resize(doubled, 0);
+                let longer = (self.output.len() * 2).min(limits.longest_buffer_len());
+                if longer <= self.output.len() {
+                    return Err(CorruptData);
+                }
+                self.output.resize(longer, 0);
             } else if input.is_empty() {
                 return Ok(());
             }
@@ -99,7 +111,7 @@ impl<D: StreamDecoder> Attempt<D> {
 }
 
 struct Attempts<'b, D> {
-    buffers: &'b PieceBuffers,
+    buffers: &'b BufferPool,
     limits: PieceLimits,
     main: Attempt<D>,
     other: Option<Attempt<D>>,
@@ -112,12 +124,12 @@ impl<'b, D: StreamDecoder> Attempts<'b, D> {
     fn at_stream_start(
         start: &ResumePoint,
         limits: PieceLimits,
-        buffers: &'b PieceBuffers,
+        buffers: &'b BufferPool,
     ) -> Result<Self, CorruptData> {
         Ok(Self {
             buffers,
             limits,
-            main: Attempt::start(start, &[], buffers.take(), limits)?,
+            main: Attempt::start(start, &[], buffers.take_with_old_content(), limits)?,
             other: None,
             output_after_other_history: Vec::new(),
             may_differ_until: 0,
@@ -128,11 +140,11 @@ impl<'b, D: StreamDecoder> Attempts<'b, D> {
     fn with_unknown_history(
         start: &ResumePoint,
         limits: PieceLimits,
-        buffers: &'b PieceBuffers,
+        buffers: &'b BufferPool,
     ) -> Result<Self, CorruptData> {
         let [main, other] = HISTORIES.map(|byte_at| {
             let history: Vec<u8> = (0..HISTORY_LEN).map(byte_at).collect();
-            Attempt::start(start, &history, buffers.take(), limits)
+            Attempt::start(start, &history, buffers.take_with_old_content(), limits)
         });
         Ok(Self {
             buffers,
@@ -146,12 +158,11 @@ impl<'b, D: StreamDecoder> Attempts<'b, D> {
     }
 
     fn feed(&mut self, input: &[u8], rest: StreamRest) -> Result<(), CorruptData> {
-        let longest = self.limits.longest_output;
-        self.main.feed(input, rest, longest)?;
+        self.main.feed(input, rest, self.limits)?;
         let Some(other) = &mut self.other else {
             return Ok(());
         };
-        other.feed(input, rest, longest)?;
+        other.feed(input, rest, self.limits)?;
         self.may_differ_until = other.filled;
         if other.filled >= 2 * HISTORY_LEN && other.recent() == self.main.recent() {
             self.stop_comparing();
@@ -190,35 +201,12 @@ pub(crate) struct Piece {
     pub(crate) end: PieceEnd,
 }
 
-#[derive(Default)]
-pub(crate) struct PieceBuffers {
-    spare: Mutex<Vec<Vec<u8>>>,
-}
-
-impl PieceBuffers {
-    fn lock(&self) -> MutexGuard<'_, Vec<Vec<u8>>> {
-        self.spare
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
-    fn take(&self) -> Vec<u8> {
-        self.lock().pop().unwrap_or_default()
-    }
-
-    pub(crate) fn put_back(&self, buffer: Vec<u8>) {
-        if buffer.capacity() > 0 {
-            self.lock().push(buffer);
-        }
-    }
-}
-
 pub(crate) fn decode_piece<D: StreamDecoder>(
     stream: &impl CompressedStream,
     starts: &PieceStarts,
     piece: usize,
     limits: PieceLimits,
-    buffers: &PieceBuffers,
+    buffers: &BufferPool,
 ) -> Option<Piece> {
     let start = starts.of(piece, stream)?;
     let resume_point = ResumePoint::new(stream, start).ok()?;
@@ -254,8 +242,7 @@ fn decode_until_a_later_start<D: StreamDecoder>(
             NearestStart::TooFarAway => return None,
         };
         while at < stop {
-            let longest = (stop - at).min(READ_LEN as u64) as usize;
-            let input = stream.read(at, longest, &mut compressed).ok()?;
+            let input = stream.read_until(stop, at, &mut compressed).ok()?;
             at += input.len() as u64;
             attempts
                 .feed(input, StreamRest::after(at, stream.len()))
@@ -315,7 +302,7 @@ impl Piece {
         }
     }
 
-    pub(crate) fn discard(self, buffers: &PieceBuffers) {
+    pub(crate) fn discard(self, buffers: &BufferPool) {
         buffers.put_back(self.output);
         buffers.put_back(self.output_after_other_history);
     }

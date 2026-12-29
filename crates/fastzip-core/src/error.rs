@@ -29,17 +29,21 @@ pub enum Error {
     InvalidLevel(u8),
     #[error("'{0}' would be extracted outside the target folder or is not a valid file name here")]
     UnsafePath(String),
+    #[error("'{first}' and '{second}' would be extracted to the same path")]
+    SamePath { first: String, second: String },
     #[error("'{name}' is damaged between bytes {} and {}", bytes.start, bytes.end)]
     DamagedContent { name: String, bytes: Range<u64> },
+    #[error("'{0}' does not fit into memory")]
+    DoesNotFitInMemory(String),
     #[error("'{0}' is encrypted, which is not supported")]
     Encrypted(String),
     #[error("'{name}' uses unsupported compression ({method:?})")]
     UnsupportedMethod { name: String, method: Method },
     #[error("there is no '{0}' in the archive")]
     NoSuchEntry(String),
-    #[error("the archive holds {actual} {what}, more than the limit of {limit}")]
+    #[error("the archive holds {actual} {counted}, more than the limit of {limit}")]
     LimitExceeded {
-        what: &'static str,
+        counted: Counted,
         actual: u64,
         limit: u64,
     },
@@ -65,6 +69,22 @@ impl std::fmt::Display for Action {
             Self::Create => "create",
             Self::Write => "write",
             Self::List => "list",
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Counted {
+    Entries,
+    Bytes,
+}
+
+impl std::fmt::Display for Counted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Entries => "entries",
+            Self::Bytes => "bytes",
         })
     }
 }

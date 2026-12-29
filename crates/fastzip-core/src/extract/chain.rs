@@ -1,12 +1,16 @@
 use std::sync::{Mutex, MutexGuard};
 
-use crate::resume::{BitPosition, Piece, PieceBuffers, PieceEnd, PieceLimits, PieceStarts};
+use crate::buffers::BufferPool;
+use crate::resume::{BitPosition, Piece, PieceEnd, PieceLimits, PieceStarts};
+use crate::sync::IgnorePoison;
+
+const LONGEST_KEPT_BUFFER_IN_USUAL_LENGTHS: usize = 2;
 
 pub(super) struct SplitStream {
     pub(super) large_file: usize,
     pub(super) starts: PieceStarts,
     pub(super) limits: PieceLimits,
-    pub(super) buffers: PieceBuffers,
+    pub(super) buffers: BufferPool,
     chain: Mutex<Chain>,
 }
 
@@ -42,7 +46,9 @@ impl SplitStream {
             large_file,
             starts,
             limits,
-            buffers: PieceBuffers::default(),
+            buffers: BufferPool::keeping_up_to(
+                limits.usual_buffer_len() * LONGEST_KEPT_BUFFER_IN_USUAL_LENGTHS,
+            ),
             chain: Mutex::new(Chain {
                 slots,
                 next: 0,
@@ -56,9 +62,7 @@ impl SplitStream {
     }
 
     fn lock(&self) -> MutexGuard<'_, Chain> {
-        self.chain
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.chain.lock().ignore_poison()
     }
 
     pub(super) fn is_passed(&self, piece: usize) -> bool {
@@ -66,17 +70,15 @@ impl SplitStream {
     }
 
     #[must_use]
-    pub(super) fn deposit(&self, index: usize, piece: Option<Piece>) -> Deposit {
+    pub(super) fn deposit(&self, index: usize, piece: Option<Piece>) -> usize {
+        let slot = piece.map_or(Slot::Failed, Slot::Decoded);
         let mut chain = self.lock();
         if index < chain.next {
             drop(chain);
-            if let Some(piece) = piece {
-                piece.discard(&self.buffers);
-            }
-            return Deposit::NotNeeded;
+            return self.count_closed([slot]);
         }
-        chain.slots[index] = piece.map_or(Slot::Failed, Slot::Decoded);
-        Deposit::Kept
+        chain.slots[index] = slot;
+        0
     }
 
     pub(super) fn take_next_link(&self) -> Option<NextLink> {
@@ -99,31 +101,32 @@ impl SplitStream {
 
     #[must_use]
     pub(super) fn pass_over(&self, piece: usize) -> usize {
-        let mut chain = self.lock();
-        chain.next = piece + 1;
-        let slot = std::mem::replace(&mut chain.slots[piece], Slot::Passed);
-        drop(chain);
-        self.count_closed([slot])
+        self.pass_until(piece + 1, None)
     }
 
     #[must_use]
     pub(super) fn confirm(&self, end: PieceEnd, offset: u64, history: Vec<u8>) -> usize {
-        let mut chain = self.lock();
         let (next, position) = match end {
             PieceEnd::AtPiece(next, position) => (next, position),
-            PieceEnd::AtStreamEnd => (chain.slots.len(), BitPosition::default()),
+            PieceEnd::AtStreamEnd => (self.starts.count(), BitPosition::default()),
         };
-        let first_passed = chain.next;
-        let passed: Vec<Slot> = chain.slots[first_passed..next]
+        let confirmed = Confirmed {
+            position,
+            offset,
+            history,
+        };
+        self.pass_until(next, Some(confirmed))
+    }
+
+    fn pass_until(&self, next: usize, confirmed: Option<Confirmed>) -> usize {
+        let mut chain = self.lock();
+        let passed_now = chain.next..next;
+        let passed: Vec<Slot> = chain.slots[passed_now]
             .iter_mut()
             .map(|slot| std::mem::replace(slot, Slot::Passed))
             .collect();
         chain.next = next;
-        chain.confirmed = Some(Confirmed {
-            position,
-            offset,
-            history,
-        });
+        chain.confirmed = confirmed;
         drop(chain);
         self.count_closed(passed)
     }
@@ -142,10 +145,4 @@ impl SplitStream {
         }
         no_longer_open
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Deposit {
-    Kept,
-    NotNeeded,
 }

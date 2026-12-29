@@ -1,6 +1,8 @@
 use crate::checksum::{Crc32, crc32};
+use crate::sync::IgnorePoison;
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::fmt;
 use std::fs::File;
 use std::io::Write;
 use std::mem::ManuallyDrop;
@@ -21,7 +23,7 @@ use crate::storage::{PositionalFile, independent_handle};
 use crate::{EntryKind, Error, ExtractSummary, Extractor, FormatError, Method};
 
 const LARGEST_IDLE_BUFFER_BYTES: usize = 1 << 20;
-pub(crate) const LONGEST_PIECE: usize = 1 << 20;
+pub(crate) const LONGEST_CHUNK_BYTES: usize = 1 << 20;
 const CACHE_FRIENDLY_CHUNK_LEN: usize = 512 << 10;
 const EXPECTED_LOCAL_EXTRA_LEN: u64 = 64;
 
@@ -81,8 +83,20 @@ fn read_file<'b>(
     Ok(buffer)
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Entry(CheckedEntry);
+
+impl fmt::Debug for Entry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Entry")
+            .field("name", &self.name())
+            .field("kind", &self.kind())
+            .field("size", &self.size())
+            .field("compressed_size", &self.compressed_size())
+            .field("method", &self.method())
+            .finish_non_exhaustive()
+    }
+}
 
 impl Entry {
     pub fn name(&self) -> &str {
@@ -149,6 +163,16 @@ impl Entry {
         }
     }
 
+    pub(crate) fn content_start(&self, local_header: &[u8]) -> Result<ArchiveOffset, Error> {
+        let start = self
+            .header_offset()
+            .after(content_start_in_local_entry(local_header)? as u64);
+        if start.after(self.compressed_size()) > self.0.end_limit() {
+            return Err(FormatError::OverlappingEntries(self.name().to_owned()).into());
+        }
+        Ok(start)
+    }
+
     pub(crate) fn expected_len_in_archive(&self) -> u64 {
         let expected = LOCAL_HEADER_FIXED_LEN as u64
             + self.name().len() as u64
@@ -161,11 +185,20 @@ impl Entry {
 pub struct Archive<'a> {
     source: Source<'a>,
     file_len: u64,
-    directory: DirectoryLocation,
+    bytes_before_archive: u64,
     entries: Vec<Entry>,
     index: VerifiedIndex,
     positions_by_name: OnceLock<HashMap<Box<str>, usize>>,
     idle_readers: Mutex<Vec<IdleReader>>,
+}
+
+impl fmt::Debug for Archive<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Archive")
+            .field("entry_count", &self.entries.len())
+            .field("file_len", &self.file_len)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Archive<'static> {
@@ -197,7 +230,7 @@ impl<'a> Archive<'a> {
         Ok(Self {
             source,
             file_len: len,
-            directory,
+            bytes_before_archive: directory.bytes_before_archive,
             entries: entries.into_iter().map(Entry).collect(),
             index,
             positions_by_name: OnceLock::new(),
@@ -237,7 +270,10 @@ impl<'a> Archive<'a> {
         let entry = self
             .entry(name)
             .ok_or_else(|| Error::NoSuchEntry(name.to_owned()))?;
-        self.reader().read(entry).map(<[u8]>::to_vec)
+        let mut reader = self.reader();
+        let content = reader.read(entry)?;
+        refuse_impossible_allocation(content.len(), name)?;
+        Ok(content.to_vec())
     }
 
     pub fn reader(&self) -> ArchiveReader<'_> {
@@ -256,9 +292,7 @@ impl<'a> Archive<'a> {
     }
 
     fn idle_readers(&self) -> MutexGuard<'_, Vec<IdleReader>> {
-        self.idle_readers
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.idle_readers.lock().ignore_poison()
     }
 
     pub fn verify(&self) -> Result<ExtractSummary, Error> {
@@ -323,13 +357,11 @@ impl ArchiveView<'_> {
         let mut result = Ok(());
         let mut rest = StreamRest::MoreFollows;
         while result.is_ok() && rest == StreamRest::MoreFollows {
-            let len = (end.0 - next.0).min(LONGEST_PIECE as u64) as usize;
-            let piece = self.read_at(next, len, compressed)?;
+            let len = (end.0 - next.0).min(LONGEST_CHUNK_BYTES as u64) as usize;
+            let input = self.read_at(next, len, compressed)?;
             next = next.after(len as u64);
-            if next == end {
-                rest = StreamRest::Nothing;
-            }
-            result = decompressor.continue_stream(piece, rest, &mut emit_checked);
+            rest = StreamRest::after(next.0, end.0);
+            result = decompressor.continue_stream(input, rest, &mut emit_checked);
         }
         match result {
             Ok(()) if done_len == entry.size() => Ok(()),
@@ -347,7 +379,7 @@ impl ArchiveView<'_> {
         let mut next = self.content_start(entry, buffer)?;
         let end = next.after(entry.compressed_size());
         while next < end {
-            let len = (end.0 - next.0).min(LONGEST_PIECE as u64) as usize;
+            let len = (end.0 - next.0).min(LONGEST_CHUNK_BYTES as u64) as usize;
             emit(self.read_at(next, len, buffer)?)?;
             next = next.after(len as u64);
         }
@@ -360,7 +392,7 @@ impl ArchiveView<'_> {
         len: usize,
         buffer: &'b mut Vec<u8>,
     ) -> Result<&'b [u8], Error> {
-        let start = start.0 + self.archive.directory.bytes_before_archive;
+        let start = start.0 + self.archive.bytes_before_archive;
         match (&self.archive.source, &self.handle) {
             (Source::File { path, .. }, Some(handle)) => {
                 read_file(handle, path, start, len, buffer)
@@ -375,13 +407,7 @@ impl ArchiveView<'_> {
         buffer: &mut Vec<u8>,
     ) -> Result<ArchiveOffset, Error> {
         let header = self.read_at(entry.header_offset(), LOCAL_HEADER_FIXED_LEN, buffer)?;
-        let start = entry
-            .header_offset()
-            .after(content_start_in_local_entry(header)? as u64);
-        if start.after(entry.compressed_size()) > entry.checked().end_limit() {
-            return Err(FormatError::OverlappingEntries(entry.name().to_owned()).into());
-        }
-        Ok(start)
+        entry.content_start(header)
     }
 
     pub(crate) fn read_content<'b>(
@@ -460,6 +486,12 @@ pub struct ArchiveReader<'r> {
     scratch: ManuallyDrop<Box<Scratch>>,
 }
 
+impl fmt::Debug for ArchiveReader<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ArchiveReader").finish_non_exhaustive()
+    }
+}
+
 impl ArchiveReader<'_> {
     pub fn read(&mut self, entry: &Entry) -> Result<&[u8], Error> {
         entry.refuse_unsupported()?;
@@ -513,6 +545,13 @@ impl Drop for ArchiveReader<'_> {
     }
 }
 
+fn refuse_impossible_allocation(len: usize, name: &str) -> Result<(), Error> {
+    let mut trial = Vec::<u8>::new();
+    let outcome = trial.try_reserve_exact(len);
+    std::hint::black_box(&trial);
+    outcome.map_err(|_| Error::DoesNotFitInMemory(name.to_owned()))
+}
+
 pub(crate) fn decode<'b, D: BlockDecompressor>(
     entry: &Entry,
     compressed: &'b [u8],
@@ -523,6 +562,7 @@ pub(crate) fn decode<'b, D: BlockDecompressor>(
         Method::Deflated => {
             let len = usize::try_from(entry.size()).map_err(|_| FormatError::Truncated)?;
             if buffer.len() < len {
+                refuse_impossible_allocation(len, entry.name())?;
                 *buffer = vec![0; len];
             }
             let content = &mut buffer[..len];
@@ -537,5 +577,20 @@ pub(crate) fn decode<'b, D: BlockDecompressor>(
         Ok(content)
     } else {
         Err(entry.damaged())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::codec::DefaultDecompressor;
+    use crate::format::tests::deflated_entry_that_claims;
+
+    #[test]
+    fn a_size_that_cannot_fit_into_memory_is_an_error_instead_of_a_crash() {
+        let entry = Entry(deflated_entry_that_claims(usize::MAX as u64 / 4));
+        let mut buffer = Vec::new();
+        let outcome = decode(&entry, &[], &mut DefaultDecompressor::new(), &mut buffer);
+        assert!(matches!(outcome, Err(Error::DoesNotFitInMemory(_))));
     }
 }

@@ -79,7 +79,7 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6.
   stream is at least 16 MB, holds over half of the compressed bytes, has a ratio of 1.25 to 16, and 6 or more threads are available.
   Unpacking to disk with 16 threads, Windows and Linux: 418 MB file 1.69x and 1.56x, `enwik8` 1.32x and 1.40x, 268 MB of logs 1.91x and 1.05x,
   `mozilla` 1.23x and 1.24x. Checking without writing: 418 MB file 2.2x and 2.6x, `enwik8` 1.6x and 1.9x. A 4.6 GB file on Windows takes 2.1 s
-  instead of 4.4 s. Peak memory was up to about 100 MB when writing with 8 threads, and 190 MB when checking with 16.
+  instead of 4.4 s. Peak memory for a 379 MB file with 16 threads is about 90 MB when writing and 150 MB when checking.
   Streams without dynamic block headers, such as level 1 of zlib-ng, cannot be split. Noticing that costs 2-6%.
 - **Known weak spots:** zipping `incompressible` in memory is slower on all threads than on one (626 against 1,080 MB/s),
   and Linux unzips `incompressible` and `media` about a quarter slower with 16 threads than with 6 to 8.

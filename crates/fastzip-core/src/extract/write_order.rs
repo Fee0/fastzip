@@ -1,3 +1,4 @@
+use crate::sync::IgnorePoison;
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::{Condvar, Mutex, MutexGuard};
@@ -56,9 +57,7 @@ impl<P> WriteOrder<P> {
     }
 
     fn lock(&self) -> MutexGuard<'_, State<P>> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.state.lock().ignore_poison()
     }
 }
 
@@ -122,7 +121,7 @@ impl<'o, P> Place<'o, P> {
                     && memory == LeftMemory::LimitedHere
                     && !state.has_room_for(&self.part)
             })
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .ignore_poison();
         if state.is_abandoned {
             drop(state);
             return Turn::NeverBecauseAnEarlierPartFailed;
@@ -170,7 +169,6 @@ pub(super) struct WritingTurn<'o, P> {
 impl<'o, P> WritingTurn<'o, P> {
     pub(super) fn written_up_to(&self, end: u64) {
         self.claim.order.lock().next_offset = end;
-        self.claim.order.changed.notify_all();
     }
 
     pub(super) fn next_left_part(mut self) -> Option<(Self, Range<u64>, P)> {

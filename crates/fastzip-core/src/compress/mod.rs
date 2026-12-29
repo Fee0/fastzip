@@ -7,6 +7,7 @@ mod scan;
 mod tests;
 mod worker;
 
+use std::fmt;
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
@@ -15,12 +16,14 @@ use std::time::{Duration, Instant};
 
 pub use input::Input;
 
+use crate::buffers::BufferPool;
 use crate::codec::DefaultCompressor;
 use crate::engine::{Job, QueueLimits, WorkQueue, run_workers};
 use crate::error::Action;
 use crate::filter::NameFilter;
 use crate::format::{BlockSize, EntryKind};
 use crate::progress::{EventHandler, Progress};
+use crate::sync::IgnorePoison;
 use crate::{CancelToken, Error, Event, ExistingFiles, Level, Threads, Warning};
 use layout::{Layout, PlacedBytes};
 use output::{ArchiveOutput, PendingArchive, StreamOutput};
@@ -29,6 +32,7 @@ use scan::Scan;
 use worker::Worker;
 
 const DEFAULT_MEMORY_LIMIT_BYTES: u64 = 256 << 20;
+const LONGEST_KEPT_BUFFER_BYTES: usize = 2 << 20;
 const OPEN_UNITS_PER_THREAD: usize = 4;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -60,6 +64,18 @@ pub struct Compressor<'h> {
     filter: NameFilter,
     cancel: CancelToken,
     on_event: Option<EventHandler<'h>>,
+}
+
+impl fmt::Debug for Compressor<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Compressor")
+            .field("level", &self.level)
+            .field("threads", &self.threads)
+            .field("existing_files", &self.existing_files)
+            .field("memory_limit_bytes", &self.memory_limit_bytes)
+            .field("filter", &self.filter)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for Compressor<'_> {
@@ -148,20 +164,21 @@ impl<'h> Compressor<'h> {
             inputs.into_iter().map(Into::into),
             Some(archive),
             &self.filter,
+            &self.cancel,
         )?;
         let pending = PendingArchive::beside(archive)?;
-        let archive_bytes = self
-            .write_archive::<File>(&scan, pending.file())
-            .map_err(|error| match error {
-                Error::Output(source) => Error::Io {
-                    action: Action::Write,
-                    path: archive.to_path_buf(),
-                    source,
-                },
-                other => other,
-            })?;
+        let written =
+            self.write_archive::<File>(&scan, pending.file())
+                .map_err(|error| match error {
+                    Error::Output(source) => Error::Io {
+                        action: Action::Write,
+                        path: archive.to_path_buf(),
+                        source,
+                    },
+                    other => other,
+                })?;
         pending.commit(self.existing_files)?;
-        Ok(summarize(scan, archive_bytes, started))
+        Ok(summarize(scan, written, started))
     }
 
     pub fn compress_to_writer<'a, I, W>(
@@ -175,15 +192,24 @@ impl<'h> Compressor<'h> {
         W: Write + Send,
     {
         let started = Instant::now();
-        let scan = Scan::of(inputs.into_iter().map(Into::into), None, &self.filter)?;
+        let scan = Scan::of(
+            inputs.into_iter().map(Into::into),
+            None,
+            &self.filter,
+            &self.cancel,
+        )?;
         let output = StreamOutput::new(writer);
-        let archive_bytes = self.write_archive(&scan, &output)?;
+        let written = self.write_archive(&scan, &output)?;
         let mut writer = output.into_inner();
         writer.flush().map_err(Error::Output)?;
-        Ok((summarize(scan, archive_bytes, started), writer))
+        Ok((summarize(scan, written, started), writer))
     }
 
-    fn write_archive<O: ArchiveOutput>(&self, scan: &Scan<'_>, output: &O) -> Result<u64, Error> {
+    fn write_archive<O: ArchiveOutput>(
+        &self,
+        scan: &Scan<'_>,
+        output: &O,
+    ) -> Result<Written, Error> {
         if scan.entries.is_empty() {
             return Err(Error::NothingToCompress);
         }
@@ -204,20 +230,23 @@ impl<'h> Compressor<'h> {
             level: self.level,
             output,
             queue,
-            layout: Mutex::new(Layout::new(&scan.entries, O::LARGE_FILE_HEADERS)),
-            spare_buffers: Mutex::new(Vec::new()),
+            layout: Mutex::new(Layout::new(&scan.entries, O::LARGE_FILE_SIZES)),
+            spare_buffers: BufferPool::keeping_up_to(LONGEST_KEPT_BUFFER_BYTES),
             progress: &progress,
+            cancel: &self.cancel,
         };
         run_workers(threads, || run.work());
         let Run { queue, layout, .. } = run;
         queue.into_result()?;
 
-        let end = layout
-            .into_inner()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .into_archive_end();
+        let layout = layout.into_inner().ignore_poison();
+        let input_bytes = layout.packed_bytes();
+        let end = layout.into_archive_end();
         output.write(&end).map_err(Error::Output)?;
-        Ok(end.offset.after(end.bytes.len() as u64).0)
+        Ok(Written {
+            input_bytes,
+            archive_bytes: end.offset.after(end.bytes.len() as u64).0,
+        })
     }
 
     fn max_open_units(&self, threads: usize) -> usize {
@@ -229,6 +258,11 @@ impl<'h> Compressor<'h> {
     }
 }
 
+struct Written {
+    input_bytes: u64,
+    archive_bytes: u64,
+}
+
 struct Run<'r, 'c, O> {
     scan: &'r Scan<'r>,
     plan: &'r Plan,
@@ -236,23 +270,23 @@ struct Run<'r, 'c, O> {
     output: &'r O,
     queue: WorkQueue<'c, PlacedBytes>,
     layout: Mutex<Layout<'r>>,
-    spare_buffers: Mutex<Vec<Vec<u8>>>,
+    spare_buffers: BufferPool,
     progress: &'r Progress<'r>,
+    cancel: &'r CancelToken,
 }
 
 impl<O: ArchiveOutput> Run<'_, '_, O> {
     fn work(&self) {
-        let mut worker: Worker<'_, DefaultCompressor> =
-            Worker::new(&self.scan.entries, &self.plan.large_files, self.level);
-        while let Some((job, _running)) = self.queue.next_job() {
-            let outcome = match job {
-                Job::Unit(unit) => self.compress_unit(unit, &mut worker),
-                Job::FollowUp(placed) => self.write(placed),
-            };
-            if let Err(error) = outcome {
-                self.queue.fail(error);
-            }
-        }
+        let mut worker: Worker<'_, DefaultCompressor> = Worker::new(
+            &self.scan.entries,
+            &self.plan.large_files,
+            self.level,
+            self.cancel,
+        );
+        self.queue.run_jobs(|job| match job {
+            Job::Unit(unit) => self.compress_unit(unit, &mut worker),
+            Job::FollowUp(placed) => self.write(placed),
+        });
     }
 
     fn compress_unit(
@@ -261,12 +295,9 @@ impl<O: ArchiveOutput> Run<'_, '_, O> {
         worker: &mut Worker<'_, DefaultCompressor>,
     ) -> Result<(), Error> {
         let unit = &self.plan.units[index];
-        let compressed = worker.compress(unit, self.empty_buffer())?;
+        let compressed = worker.compress(unit, self.spare_buffers.take_empty())?;
         self.report(unit);
-        let mut layout = self
-            .layout
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut layout = self.layout.lock().ignore_poison();
         self.queue.push_follow_ups(layout.place(index, compressed));
         Ok(())
     }
@@ -274,24 +305,10 @@ impl<O: ArchiveOutput> Run<'_, '_, O> {
     fn write(&self, placed: PlacedBytes) -> Result<(), Error> {
         self.output.write(&placed).map_err(Error::Output)?;
         if placed.completes_unit {
-            self.queue.close_unit();
-            self.spare_buffers
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .push(placed.bytes);
+            self.spare_buffers.put_back(placed.bytes);
+            self.queue.close_units(1);
         }
         Ok(())
-    }
-
-    fn empty_buffer(&self) -> Vec<u8> {
-        let spare = self
-            .spare_buffers
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .pop();
-        let mut buffer = spare.unwrap_or_default();
-        buffer.clear();
-        buffer
     }
 
     fn report(&self, unit: &WorkUnit) {
@@ -312,7 +329,7 @@ impl<O: ArchiveOutput> Run<'_, '_, O> {
     }
 }
 
-fn summarize(scan: Scan<'_>, archive_bytes: u64, started: Instant) -> CompressSummary {
+fn summarize(scan: Scan<'_>, written: Written, started: Instant) -> CompressSummary {
     let count = |kind| {
         scan.entries
             .iter()
@@ -323,8 +340,8 @@ fn summarize(scan: Scan<'_>, archive_bytes: u64, started: Instant) -> CompressSu
         files: count(EntryKind::File),
         directories: count(EntryKind::Directory),
         symlinks: count(EntryKind::Symlink),
-        input_bytes: scan.total_bytes(),
-        archive_bytes,
+        input_bytes: written.input_bytes,
+        archive_bytes: written.archive_bytes,
         elapsed: started.elapsed(),
         warnings: scan.warnings,
         skipped_existing_archive: false,

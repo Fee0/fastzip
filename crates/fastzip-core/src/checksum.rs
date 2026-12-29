@@ -74,7 +74,7 @@ pub(crate) fn crc32(bytes: &[u8]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::codec::contract::random_bytes;
+    use crate::test_support::random_bytes;
 
     #[test]
     fn known_value_is_right() {

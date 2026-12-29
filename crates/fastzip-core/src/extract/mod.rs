@@ -1,6 +1,9 @@
 mod chain;
+mod large_write;
+mod links;
 mod path;
 mod plan;
+mod same_path;
 mod split_worker;
 mod splitting;
 mod target;
@@ -9,26 +12,30 @@ mod tests;
 mod worker;
 mod write_order;
 
+use std::fmt;
 use std::fs;
 use std::io;
 use std::path::Path;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::archive::Archive;
+use crate::buffers::BufferPool;
 use crate::codec::DefaultDecompressor;
 use crate::engine::{Job, QueueLimits, WorkQueue, run_workers};
-use crate::error::{Action, IoContext};
+use crate::error::{Action, Counted, IoContext};
 use crate::filter::NameFilter;
 use crate::progress::{EventHandler, Progress};
-use crate::resume::PieceStarts;
+use crate::sync::IgnorePoison;
 use crate::{CancelToken, Error, Event, ExistingFiles, Threads, Timestamps, Warning};
-use chain::SplitStream;
-use plan::{Plan, SelectedFile, Selection, WorkUnit};
+use links::{LinkOutcome, LinkTargets, create_link, refuse_links_below_links};
+use plan::{Plan, Purpose, SelectedFile, Selection, WorkUnit, total_bytes};
 use splitting::StreamSplitting;
-use target::{LargeOutput, Target};
-use worker::{Shared, Tally, Worker};
+use target::{Target, TargetFolder};
+use worker::{Shared, Worker};
 
+const FOLDERS_WORTH_A_THREAD: usize = 16;
 const OPEN_PIECES_PER_THREAD: usize = 2;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -60,6 +67,19 @@ pub struct Extractor<'h> {
     cancel: CancelToken,
     on_event: Option<EventHandler<'h>>,
     splitting: StreamSplitting,
+}
+
+impl fmt::Debug for Extractor<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Extractor")
+            .field("threads", &self.threads)
+            .field("existing_files", &self.existing_files)
+            .field("timestamps", &self.timestamps)
+            .field("filter", &self.filter)
+            .field("max_total_bytes", &self.max_total_bytes)
+            .field("max_entries", &self.max_entries)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Default for Extractor<'_> {
@@ -141,22 +161,40 @@ impl<'h> Extractor<'h> {
     ) -> Result<ExtractSummary, Error> {
         let root = folder.as_ref();
         let started = Instant::now();
-        let selection = self.select(archive)?;
+        let mut selection = self.select(archive, Purpose::Extract)?;
+        let targets = LinkTargets::read(archive, &selection.symlinks, &self.cancel)?;
+        selection.symlinks.retain(|link| targets.of(link).is_some());
+        let mut warnings = selection.keep_one_entry_per_path(root, self.existing_files)?;
         let folders = selection.folders()?;
+        refuse_links_below_links(&selection.symlinks, root)?;
         fs::create_dir_all(root).during(Action::Create, root)?;
 
-        let target = Target::Folder {
+        let target = Target::Folder(TargetFolder {
             root: root.to_path_buf(),
             existing: self.existing_files,
             timestamps: self.timestamps,
-        };
+        });
         let mut summary = self.run(archive, &selection, &target)?;
         create_folders(root, &selection.without_files(&folders))?;
-        summary.warnings = selection.renamed(root);
+        warnings.extend(selection.renamed(root));
+        warnings.extend(targets.warnings.iter().cloned());
         for link in &selection.symlinks {
-            self.create_symlink(archive, link, root, &mut summary)?;
+            self.cancel.check()?;
+            let Some(target) = targets.of(link) else {
+                continue;
+            };
+            match create_link(link.path.inside(root), target, self.existing_files)? {
+                LinkOutcome::Created => summary.symlinks += 1,
+                LinkOutcome::SkippedExisting => summary.skipped_existing += 1,
+                LinkOutcome::NotCreated(warning) => warnings.push(warning),
+            }
         }
-        restore_folder_attributes(&selection.directories, root, self.timestamps);
+        if self.timestamps == Timestamps::Restore {
+            restore_folder_times(&selection.directories, root, self.threads.count());
+        }
+        #[cfg(unix)]
+        restore_folder_permissions(&selection.directories, root);
+        summary.warnings = warnings;
         summary.directories = folders.len() as u64;
         summary.elapsed = started.elapsed();
         Ok(summary)
@@ -164,27 +202,33 @@ impl<'h> Extractor<'h> {
 
     pub fn verify(&self, archive: &Archive<'_>) -> Result<ExtractSummary, Error> {
         let started = Instant::now();
-        let mut selection = self.select(archive)?;
-        let links = std::mem::take(&mut selection.symlinks);
-        let mut reader = archive.reader();
-        for link in &links {
-            reader.read(link.entry)?;
-        }
+        let mut selection = self.select(archive, Purpose::Verify)?;
+        let symlinks = std::mem::take(&mut selection.symlinks);
+        let targets = LinkTargets::read(archive, &symlinks, &self.cancel)?;
         let summary = self.run(archive, &selection, &Target::Discard)?;
         Ok(ExtractSummary {
-            symlinks: links.len() as u64,
+            symlinks: symlinks.len() as u64,
+            warnings: targets.warnings,
             directories: selection.directories.len() as u64,
             elapsed: started.elapsed(),
             ..summary
         })
     }
 
-    fn select<'a>(&self, archive: &'a Archive<'_>) -> Result<Selection<'a>, Error> {
-        let selection = Selection::of(archive, &self.filter)?;
+    fn select<'a>(
+        &self,
+        archive: &'a Archive<'_>,
+        purpose: Purpose,
+    ) -> Result<Selection<'a>, Error> {
+        let selection = Selection::of(archive, &self.filter, purpose)?;
         let entries =
             selection.files.len() + selection.symlinks.len() + selection.directories.len();
-        refuse_above("files", entries as u64, self.max_entries)?;
-        refuse_above("bytes", selection.total_bytes(), self.max_total_bytes)?;
+        refuse_above(Counted::Entries, entries as u64, self.max_entries)?;
+        refuse_above(
+            Counted::Bytes,
+            selection.total_bytes(),
+            self.max_total_bytes,
+        )?;
         Ok(selection)
     }
 
@@ -197,19 +241,16 @@ impl<'h> Extractor<'h> {
         let plan = Plan::for_files(
             archive,
             &selection.files,
+            target,
             &self.splitting,
             self.threads.count(),
         );
-        let progress = Progress::start(self.on_event.as_ref(), selection.total_bytes());
-        let threads = match target {
-            Target::Discard => self.threads.count(),
-            Target::Folder { .. } => self.threads.count().min(plan.useful_writing_threads()),
+        let progress = Progress::start(self.on_event.as_ref(), total_bytes(&selection.files));
+        let useful_threads = match target {
+            Target::Discard => plan.useful_checking_threads(),
+            Target::Folder(_) => plan.useful_writing_threads(),
         };
-        let outputs = plan
-            .large_files
-            .iter()
-            .map(|large| LargeOutput::new(selection.files[large.file].entry.size()))
-            .collect();
+        let threads = self.threads.count().min(useful_threads);
         let queue = WorkQueue::new(
             QueueLimits {
                 unit_count: plan.units.len(),
@@ -225,94 +266,40 @@ impl<'h> Extractor<'h> {
             archive,
             files: &selection.files,
             plan: &plan,
-            outputs,
             target,
             queue,
             progress: &progress,
             threads,
-            spare_buffers: Mutex::new(Vec::new()),
-            split_stream: plan.split_stream.as_ref().map(|split| {
-                let stream_len = selection.files[plan.large_files[split.large_file].file]
-                    .entry
-                    .compressed_size();
-                let starts = PieceStarts::new(stream_len, split.compressed_piece_len);
-                SplitStream::new(split.large_file, starts, split.limits)
-            }),
+            spare_buffers: BufferPool::default(),
+            summary: Mutex::new(ExtractSummary::default()),
         };
-        let total = Mutex::new(ExtractSummary::default());
-        run_workers(threads, || {
-            let tally = work(&shared);
-            let mut total = total
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
-            total.files += tally.extracted;
-            total.output_bytes += tally.extracted_bytes;
-            total.skipped_existing += tally.skipped_existing;
-        });
+        shared.count_skipped_large_files();
+        run_workers(threads, || work(&shared));
         shared.queue.into_result()?;
-        Ok(total
-            .into_inner()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()))
-    }
-
-    fn create_symlink(
-        &self,
-        archive: &Archive<'_>,
-        link: &SelectedFile<'_>,
-        root: &Path,
-        summary: &mut ExtractSummary,
-    ) -> Result<(), Error> {
-        let path = link.path.inside(root);
-        let content = archive.reader().read(link.entry)?.to_vec();
-        let target = String::from_utf8(content)
-            .ok()
-            .filter(|target| link.path.keeps_link_target_inside(target))
-            .ok_or_else(|| Error::UnsafePath(link.entry.name().to_owned()))?;
-        if path.symlink_metadata().is_ok() {
-            match self.existing_files {
-                ExistingFiles::Fail => return Err(Error::AlreadyExists(path)),
-                ExistingFiles::Skip => {
-                    summary.skipped_existing += 1;
-                    return Ok(());
-                }
-                ExistingFiles::Overwrite => {
-                    fs::remove_file(&path).during(Action::Create, &path)?;
-                }
-            }
-        }
-        match make_symlink(&target, &path) {
-            Ok(()) => summary.symlinks += 1,
-            Err(_) => summary.warnings.push(Warning::SymlinkNotCreated(path)),
-        }
-        Ok(())
+        plan.refuse_unfinished(&selection.files)?;
+        Ok(shared.summary.into_inner().ignore_poison())
     }
 }
 
-fn work(shared: &Shared<'_, '_>) -> Tally {
+fn work(shared: &Shared<'_, '_>) {
     let mut worker: Worker<'_, '_, DefaultDecompressor> = Worker::new(shared);
-    while let Some((job, _running)) = shared.queue.next_job() {
-        let outcome = match job {
-            Job::Unit(unit) => {
-                let unit = &shared.plan.units[unit];
-                let outcome = worker.extract(unit);
-                if !matches!(unit, WorkUnit::StreamPiece { .. }) {
-                    shared.queue.close_unit();
-                }
-                outcome
+    shared.queue.run_jobs(|job| match job {
+        Job::Unit(unit) => {
+            let unit = &shared.plan.units[unit];
+            let outcome = worker.extract(unit);
+            if !matches!(unit, WorkUnit::StreamPiece { .. }) {
+                shared.queue.close_units(1);
             }
-            Job::FollowUp(follow_up) => worker.write(follow_up),
-        };
-        if let Err(error) = outcome {
-            shared.queue.fail(error);
+            outcome
         }
-    }
-    worker.tally
+        Job::FollowUp(follow_up) => worker.write(follow_up),
+    });
 }
 
-fn refuse_above(what: &'static str, actual: u64, limit: Option<u64>) -> Result<(), Error> {
+fn refuse_above(counted: Counted, actual: u64, limit: Option<u64>) -> Result<(), Error> {
     match limit {
         Some(limit) if actual > limit => Err(Error::LimitExceeded {
-            what,
+            counted,
             actual,
             limit,
         }),
@@ -331,43 +318,36 @@ fn create_folders(root: &Path, folders: &[&str]) -> Result<(), Error> {
     Ok(())
 }
 
-#[cfg(unix)]
-fn make_symlink(target: &str, path: &Path) -> io::Result<()> {
-    std::os::unix::fs::symlink(target, path)
-}
-
-#[cfg(windows)]
-fn make_symlink(target: &str, path: &Path) -> io::Result<()> {
-    let target = target.replace('/', "\\");
-    let points_to_folder = path
-        .parent()
-        .is_some_and(|parent| parent.join(&target).is_dir());
-    if points_to_folder {
-        std::os::windows::fs::symlink_dir(target, path)
-    } else {
-        std::os::windows::fs::symlink_file(target, path)
-    }
-}
-
-fn restore_folder_attributes(
-    directories: &[SelectedFile<'_>],
-    root: &Path,
-    timestamps: Timestamps,
-) {
-    for directory in directories.iter().rev() {
-        let path = directory.path.inside(root);
-        if timestamps == Timestamps::Restore
-            && let Some(modified) = directory.entry.modified()
-            && let Ok(folder) = open_folder(&path)
-        {
-            let _ = folder.set_modified(modified);
+fn restore_folder_times(directories: &[SelectedFile<'_>], root: &Path, threads: usize) {
+    let next = AtomicUsize::new(0);
+    let useful_threads = directories.len().div_ceil(FOLDERS_WORTH_A_THREAD);
+    run_workers(threads.min(useful_threads), || {
+        while let Some(directory) = directories.get(next.fetch_add(1, Ordering::Relaxed)) {
+            if let Some(modified) = directory.entry.modified()
+                && let Ok(folder) = open_folder(&directory.path.inside(root))
+            {
+                let _ = folder.set_modified(modified);
+            }
         }
-        #[cfg(unix)]
-        if let Some(permissions) = directory.entry.unix_permissions() {
-            let _ = fs::set_permissions(
-                &path,
-                std::os::unix::fs::PermissionsExt::from_mode(permissions),
-            );
+    });
+}
+
+#[cfg(unix)]
+fn restore_folder_permissions(directories: &[SelectedFile<'_>], root: &Path) {
+    use std::cmp::Reverse;
+    use std::os::unix::fs::PermissionsExt;
+    const PERMISSION_BITS: u32 = 0o777;
+
+    let mut deepest_first: Vec<_> = directories.iter().collect();
+    deepest_first.sort_by_key(|directory| Reverse(directory.path.components().count()));
+    for directory in deepest_first {
+        let path = directory.path.inside(root);
+        if let Some(permissions) = directory.entry.unix_permissions()
+            && let Ok(current) = path.symlink_metadata()
+            && current.is_dir()
+        {
+            let never_wider = current.permissions().mode() & (permissions | !PERMISSION_BITS);
+            let _ = fs::set_permissions(&path, PermissionsExt::from_mode(never_wider));
         }
     }
 }

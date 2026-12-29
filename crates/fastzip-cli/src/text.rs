@@ -1,4 +1,6 @@
 use std::borrow::Cow;
+use std::fmt::Display;
+use std::time::Duration;
 
 const BYTES_PER_UNIT_STEP: f64 = 1000.0;
 
@@ -15,6 +17,19 @@ pub fn format_size(bytes: u64) -> String {
     } else {
         format!("{value:.1} {}", UNITS[unit])
     }
+}
+
+pub fn bytes_per_second(bytes: u64, elapsed: Duration) -> u64 {
+    (bytes as f64 / elapsed.as_secs_f64().max(f64::EPSILON)) as u64
+}
+
+pub fn table_row(
+    size: impl Display,
+    compressed: impl Display,
+    modified: impl Display,
+    name: impl Display,
+) -> String {
+    format!("{size:>14} {compressed:>14}  {modified:16}  {name}")
 }
 
 pub fn parse_size(text: &str) -> Result<u64, String> {

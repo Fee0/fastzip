@@ -1,6 +1,6 @@
 use super::{BitPosition, CompressedStream};
 use crate::Error;
-use crate::codec::{CorruptData, StreamDecoder, StreamRest};
+use crate::codec::{BlockPosition, CorruptData, StreamDecoder, StreamRest, put_stored_block};
 
 const EMPTY_FIXED_BLOCK: (u64, usize) = (0b010, 10);
 const FINAL_FIXED_BLOCK_START: (u64, usize) = (0b011, 3);
@@ -27,17 +27,11 @@ impl BitWriter {
         }
     }
 
-    fn put_whole_bytes(&mut self, bytes: &[u8]) {
-        self.bytes.extend_from_slice(bytes);
-        self.bit_len += 8 * bytes.len();
-    }
-
-    fn put_stored_block(&mut self, content: &[u8]) {
-        let len = content.len() as u64;
-        self.put((0, 8));
-        self.put((len, 16));
-        self.put((!len & 0xffff, 16));
-        self.put_whole_bytes(content);
+    fn after_stored_block(content: &[u8]) -> Self {
+        let mut bytes = Vec::new();
+        put_stored_block(content, BlockPosition::Inner, &mut bytes);
+        let bit_len = 8 * bytes.len();
+        Self { bytes, bit_len }
     }
 
     fn put_empty_dynamic_block_of_odd_length(&mut self) {
@@ -64,8 +58,7 @@ impl BitWriter {
 }
 
 fn stream_with_output(history: &[u8], bit_in_last_byte: usize) -> Vec<u8> {
-    let mut stream = BitWriter::default();
-    stream.put_stored_block(history);
+    let mut stream = BitWriter::after_stored_block(history);
     if bit_in_last_byte % 2 == 1 {
         stream.put_empty_dynamic_block_of_odd_length();
     }

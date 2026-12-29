@@ -1,5 +1,8 @@
 use std::fs::File;
 use std::io;
+use std::path::{Path, PathBuf};
+
+use tempfile::NamedTempFile;
 
 pub(crate) trait PositionalFile {
     fn read_some_at(&self, buffer: &mut [u8], offset: u64) -> io::Result<usize>;
@@ -38,6 +41,72 @@ pub(crate) trait PositionalFile {
         }
         Ok(())
     }
+}
+
+pub(crate) fn temporary_name() -> tempfile::Builder<'static, 'static> {
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(".fastzip-").suffix(".tmp");
+    builder
+}
+
+#[cfg(not(windows))]
+pub(crate) fn renamable(path: &Path) -> io::Result<PathBuf> {
+    Ok(path.to_path_buf())
+}
+
+#[cfg(windows)]
+pub(crate) fn renamable(path: &Path) -> io::Result<PathBuf> {
+    use std::ffi::OsString;
+    use std::path::{Component, Prefix};
+
+    let absolute = std::path::absolute(path)?;
+    let Some(Component::Prefix(prefix)) = absolute.components().next() else {
+        return Ok(absolute);
+    };
+    let (mut without_length_limit, is_network) = match prefix.kind() {
+        Prefix::Disk(_) => (OsString::from(r"\\?\"), false),
+        Prefix::UNC(server, share) => {
+            let mut start = OsString::from(r"\\?\UNC\");
+            start.push(server);
+            start.push(r"\");
+            start.push(share);
+            (start, true)
+        }
+        _ => return Ok(absolute),
+    };
+    if is_network {
+        for component in absolute.components().skip(1) {
+            if let Component::Normal(name) = component {
+                without_length_limit.push(r"\");
+                without_length_limit.push(name);
+            }
+        }
+    } else {
+        without_length_limit.push(&absolute);
+    }
+    Ok(without_length_limit.into())
+}
+
+pub(crate) fn temporary_file_beside(
+    path: &Path,
+    unix_permissions: u32,
+) -> io::Result<NamedTempFile> {
+    let folder = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    let builder = temporary_name();
+    #[cfg(unix)]
+    let builder = {
+        let mut builder = builder;
+        builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(
+            unix_permissions,
+        ));
+        builder
+    };
+    #[cfg(not(unix))]
+    let _ = unix_permissions;
+    builder.tempfile_in(renamable(folder)?)
 }
 
 #[cfg(unix)]
@@ -82,5 +151,21 @@ impl PositionalFile for File {
 
     fn write_some_at(&self, bytes: &[u8], offset: u64) -> io::Result<usize> {
         std::os::unix::fs::FileExt::write_at(self, bytes, offset)
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_lose_their_length_limit_but_still_name_the_same_file() {
+        for (path, expected) in [
+            (r"C:\a\..\b/c.", r"\\?\C:\b\c"),
+            (r"\\server\share\a/b", r"\\?\UNC\server\share\a\b"),
+            (r"\\?\C:\a", r"\\?\C:\a"),
+        ] {
+            assert_eq!(renamable(Path::new(path)).unwrap(), Path::new(expected));
+        }
     }
 }

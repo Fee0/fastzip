@@ -31,6 +31,13 @@ impl Failure {
         }
     }
 
+    pub fn output(error: &std::io::Error) -> Self {
+        Self {
+            kind: FailureKind::Failure,
+            message: format!("cannot write to the standard output: {error}"),
+        }
+    }
+
     pub fn exit_code(&self) -> ExitCode {
         ExitCode::from(match self.kind {
             FailureKind::Failure
@@ -58,7 +65,7 @@ impl From<Error> for Failure {
                 FailureKind::UnsupportedFeature
             }
             Error::UnsafePath(_) => FailureKind::UnsafePath,
-            Error::AlreadyExists(_) => FailureKind::DestinationExists,
+            Error::AlreadyExists(_) | Error::SamePath { .. } => FailureKind::DestinationExists,
             Error::Cancelled => FailureKind::Cancelled,
             _ => FailureKind::Failure,
         };

@@ -33,6 +33,7 @@ impl Default for Level {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Threads {
     #[default]
     Auto,
@@ -49,6 +50,7 @@ impl Threads {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ExistingFiles {
     #[default]
     Fail,
@@ -57,6 +59,7 @@ pub enum ExistingFiles {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Timestamps {
     #[default]
     Ignore,

@@ -1,9 +1,11 @@
+use std::fs::File;
 use std::ops::Range;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use super::scan::ScannedEntry;
 use crate::Error;
 use crate::format::{BlockSize, Method};
+use crate::sync::IgnorePoison;
 
 const BATCH_LEN_BYTES: u64 = 512 << 10;
 const BATCH_MAX_ENTRIES: usize = 64;
@@ -18,17 +20,36 @@ pub(super) struct LargeFile {
     pub(super) entry: usize,
     pub(super) block_count: u64,
     method: Mutex<Option<Method>>,
+    reading: Mutex<Reading>,
+}
+
+struct Reading {
+    file: Option<Arc<File>>,
+    unread_blocks: u64,
 }
 
 impl LargeFile {
+    pub(super) fn file_for_one_block(
+        &self,
+        open: impl FnOnce() -> Result<File, Error>,
+    ) -> Result<Arc<File>, Error> {
+        let mut reading = self.reading.lock().ignore_poison();
+        let file = match reading.file.take() {
+            Some(file) => file,
+            None => Arc::new(open()?),
+        };
+        reading.unread_blocks -= 1;
+        if reading.unread_blocks > 0 {
+            reading.file = Some(Arc::clone(&file));
+        }
+        Ok(file)
+    }
+
     pub(super) fn method_or_decide(
         &self,
         decide: impl FnOnce() -> Result<Method, Error>,
     ) -> Result<Method, Error> {
-        let mut method = self
-            .method
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut method = self.method.lock().ignore_poison();
         if let Some(decided) = *method {
             return Ok(decided);
         }
@@ -83,6 +104,10 @@ impl Plan {
             entry,
             block_count,
             method: Mutex::new(None),
+            reading: Mutex::new(Reading {
+                file: None,
+                unread_blocks: block_count,
+            }),
         });
         self.units
             .extend((0..block_count).map(|block| WorkUnit::Block { large_file, block }));

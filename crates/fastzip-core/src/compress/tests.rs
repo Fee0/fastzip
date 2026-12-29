@@ -1,22 +1,19 @@
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Cursor, Read, Seek};
-use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use tempfile::TempDir;
 
 use super::*;
-use crate::codec::contract::{random_bytes, repetitive_text};
-
-type Files = BTreeMap<String, Vec<u8>>;
-
-const MIB: usize = 1 << 20;
+use crate::Archive;
+use crate::test_support::{
+    Files, MIB, inputs_from, named_files, random_bytes, repetitive_text, threads,
+};
 
 fn varied_files() -> Files {
     let mut half_random = repetitive_text(3 * MIB);
     half_random.extend(random_bytes(3 * MIB));
-    let mut files: Files = [
+    let mut files = named_files([
         ("empty.txt", Vec::new()),
         ("one byte", vec![b'x']),
         ("exactly one block", repetitive_text(MIB)),
@@ -26,10 +23,7 @@ fn varied_files() -> Files {
         ("random large", random_bytes(5 * MIB + 17)),
         ("half random", half_random),
         ("folder/ünïcode.txt", b"hello".to_vec()),
-    ]
-    .into_iter()
-    .map(|(name, content)| (name.to_owned(), content))
-    .collect();
+    ]);
     for index in 0..300 {
         files.insert(format!("many/{index:03}.txt"), repetitive_text(index * 37));
     }
@@ -57,17 +51,6 @@ fn read_with_the_zip_crate(archive: impl Read + Seek) -> Files {
                 .is_file()
                 .then(|| (entry.name().unwrap().into_owned(), content))
         })
-        .collect()
-}
-
-fn threads(count: usize) -> Threads {
-    Threads::Exactly(NonZeroUsize::new(count).unwrap())
-}
-
-fn inputs_from(files: &Files) -> Vec<Input<'_>> {
-    files
-        .iter()
-        .map(|(name, content)| Input::memory(name.as_str(), content.as_slice()))
         .collect()
 }
 
@@ -115,6 +98,7 @@ fn the_archive_does_not_depend_on_thread_count_or_memory() {
             .unwrap();
         fs::read(archive).unwrap()
     };
+    let _brings_listed_folder_times_up_to_date = archive_with(1, u64::MAX);
     let expected = archive_with(1, u64::MAX);
     assert!(archive_with(16, u64::MAX) == expected);
     assert!(archive_with(16, 0) == expected);
@@ -238,4 +222,188 @@ fn filters_choose_what_is_packed() {
     let packed = read_with_the_zip_crate(fs::File::open(&archive).unwrap());
     let names: Vec<_> = packed.keys().map(String::as_str).collect();
     assert_eq!(names, ["input/keep.txt", "input/keep/a.txt"]);
+}
+
+struct FullAfter(usize);
+
+impl Write for FullAfter {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if self.0 == 0 {
+            return Err(std::io::ErrorKind::StorageFull.into());
+        }
+        let len = bytes.len().min(self.0);
+        self.0 -= len;
+        Ok(len)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_full_output_ends_with_an_error_and_never_hangs() {
+    let files = varied_files();
+    for count in [1, 2, 16] {
+        for space in [0, 100, 70_000, 5 * MIB] {
+            let outcome = Compressor::new()
+                .threads(threads(count))
+                .compress_to_writer(inputs_from(&files), FullAfter(space));
+            assert!(matches!(outcome, Err(Error::Output(_))), "{space}");
+        }
+    }
+}
+
+#[test]
+fn cancelling_stops_already_while_listing_folders() {
+    let folder = write_files(&varied_files());
+    let token = CancelToken::new();
+    token.cancel();
+    let inputs = [Input::from(folder.path())];
+    let scan = Scan::of(inputs, None, &NameFilter::default(), &token);
+    assert!(matches!(scan.err(), Some(Error::Cancelled)));
+}
+
+#[test]
+fn files_that_are_still_open_or_have_a_second_name_are_packed_completely() {
+    let folder = TempDir::new().unwrap();
+    let inputs = folder.path().join("inputs");
+    fs::create_dir(&inputs).unwrap();
+    let mut expected = Files::new();
+    let mut still_open = Vec::new();
+    for (listed_size, size) in [
+        (100, 5000),
+        (100, 3 * MIB),
+        (2 * MIB, 4 * MIB),
+        (3 * MIB, MIB),
+    ] {
+        let content = repetitive_text(size);
+        let open_name = format!("open {size}");
+        let mut open = fs::File::create(inputs.join(&open_name)).unwrap();
+        open.write_all(&content).unwrap();
+        still_open.push(open);
+        expected.insert(format!("inputs/{open_name}"), content.clone());
+
+        let original = folder.path().join(format!("original {size}"));
+        let linked_name = format!("linked {size}");
+        fs::write(&original, repetitive_text(listed_size)).unwrap();
+        fs::hard_link(&original, inputs.join(&linked_name)).unwrap();
+        fs::write(&original, &content).unwrap();
+        expected.insert(format!("inputs/{linked_name}"), content);
+    }
+    for level in [Level::STORE, Level::default()] {
+        let (_, bytes) = Compressor::new()
+            .level(level)
+            .compress_to_writer([inputs.as_path()], Vec::new())
+            .unwrap();
+        let archive = Archive::from_bytes(bytes).unwrap();
+        archive.verify().unwrap();
+        for (name, content) in &expected {
+            assert!(archive.read(name).unwrap() == *content, "{name}");
+        }
+    }
+}
+
+#[test]
+fn links_that_leave_the_archive_are_recognised() {
+    let name = crate::format::EntryName::from_user("a/b/link").unwrap();
+    for target in ["/usr/bin", "../../../x", "../../../a", "x/../../../../y"] {
+        assert!(name.is_left_by_link_to(target), "{target}");
+    }
+    for target in ["x", "../x", "../../x", "./x/../y"] {
+        assert!(!name.is_left_by_link_to(target), "{target}");
+    }
+}
+
+#[test]
+fn a_file_replaced_while_it_is_packed_never_becomes_a_mix() {
+    for count in [1, 4] {
+        let folder = TempDir::new().unwrap();
+        let (large, replacement) = (folder.path().join("large"), folder.path().join("new"));
+        fs::write(&large, vec![b'A'; 8 * MIB]).unwrap();
+        fs::write(&replacement, vec![b'B'; 8 * MIB]).unwrap();
+        let replace_once = std::sync::Once::new();
+        let (_, bytes) = Compressor::new()
+            .threads(threads(count))
+            .on_progress(|event| {
+                if let Event::Advanced { .. } = event {
+                    replace_once.call_once(|| fs::rename(&replacement, &large).unwrap());
+                }
+            })
+            .compress_to_writer([large.as_path()], Vec::new())
+            .unwrap();
+        let content = Archive::from_bytes(bytes).unwrap().read("large").unwrap();
+        assert!(content == vec![b'A'; 8 * MIB]);
+    }
+}
+
+#[test]
+fn size_and_time_of_files_with_a_second_name_are_the_current_ones() {
+    let folder = TempDir::new().unwrap();
+    let inputs = folder.path().join("inputs");
+    fs::create_dir(&inputs).unwrap();
+    let old_time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    for (name, old, new) in [
+        ("same length", "old", "new"),
+        ("longer", "old", "much longer"),
+    ] {
+        let original = folder.path().join(name);
+        fs::write(&original, old).unwrap();
+        let options = fs::File::options().write(true).open(&original).unwrap();
+        options.set_modified(old_time).unwrap();
+        drop(options);
+        fs::hard_link(&original, inputs.join(name)).unwrap();
+        fs::write(&original, new).unwrap();
+    }
+    let (summary, bytes) = Compressor::new()
+        .compress_to_writer([inputs.as_path()], Vec::new())
+        .unwrap();
+    assert_eq!(summary.input_bytes, 3 + 11);
+    let archive = Archive::from_bytes(bytes).unwrap();
+    for name in ["inputs/same length", "inputs/longer"] {
+        assert!(archive.entry(name).unwrap().modified().unwrap() > old_time);
+    }
+}
+
+#[test]
+fn deeply_nested_folders_need_no_deep_stack() {
+    const DEPTH: usize = 1000;
+    const SMALL_STACK_BYTES: usize = 256 << 10;
+    let folder = TempDir::new().unwrap();
+    let input = folder.path().join("a");
+    let mut deepest = input.clone();
+    deepest.extend(std::iter::repeat_n("a", DEPTH - 1));
+    fs::create_dir_all(&deepest).unwrap();
+    let pack = move || Compressor::new().compress_to_writer([input], Vec::new());
+    let packing = std::thread::Builder::new()
+        .stack_size(SMALL_STACK_BYTES)
+        .spawn(pack)
+        .unwrap();
+    let (summary, _) = packing.join().unwrap().unwrap();
+    assert_eq!(summary.directories, DEPTH as u64);
+}
+
+#[test]
+fn all_blocks_of_a_large_file_share_one_opened_file() {
+    let content = vec![0; 3 * MIB];
+    let entries = Scan::of(
+        [Input::memory("large", content)],
+        None,
+        &NameFilter::default(),
+        &CancelToken::new(),
+    );
+    let plan = Plan::for_entries(&entries.unwrap().entries);
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("file");
+    fs::write(&path, "content").unwrap();
+    let opened = std::cell::Cell::new(0);
+    let open = || {
+        opened.set(opened.get() + 1);
+        Ok(fs::File::open(&path).unwrap())
+    };
+    let files: Vec<_> = (0..3)
+        .map(|_| plan.large_files[0].file_for_one_block(open).unwrap())
+        .collect();
+    assert_eq!(opened.get(), 1);
+    assert!(std::sync::Arc::ptr_eq(&files[0], &files[2]));
 }

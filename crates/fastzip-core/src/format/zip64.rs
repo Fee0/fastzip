@@ -1,3 +1,4 @@
+pub(super) const VERSION_ZIP64: u16 = 45;
 pub(super) const ZIP64_EXTRA_ID: u16 = 0x0001;
 const ESCAPED_U32: u32 = u32::MAX;
 const ESCAPED_U16: u16 = u16::MAX;

@@ -1,33 +1,30 @@
-use std::collections::BTreeMap;
 use std::io::Write;
-use std::num::NonZeroUsize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use tempfile::TempDir;
 use zip::write::SimpleFileOptions;
 
+use super::large_write::{FinishedBlock, IsPiece};
+use super::split_worker::write_confirmed;
 use super::*;
-use crate::codec::contract::{random_bytes, repetitive_text};
-use crate::resume::words_in_random_order;
-use crate::{Compressor, EntryKind, FormatError, Input, Level};
-
-type Files = BTreeMap<String, Vec<u8>>;
-
-const MIB: usize = 1 << 20;
+use crate::checksum::Crc32;
+use crate::test_support::{
+    Files, MIB, inputs_from, named_files, random_bytes, repetitive_text, threads,
+    words_in_random_order,
+};
+use crate::{Compressor, EntryKind, FormatError, Level};
 
 fn varied_files() -> Files {
-    let mut files: Files = [
+    let mut files = named_files([
         ("empty.txt", Vec::new()),
         ("exactly one block", repetitive_text(MIB)),
         ("one byte over a block", repetitive_text(MIB + 1)),
         ("text", repetitive_text(7 * MIB + 3)),
         ("random", random_bytes(3 * MIB + 5)),
         ("deep/er/ünïcode.txt", b"hello".to_vec()),
-    ]
-    .into_iter()
-    .map(|(name, content)| (name.to_owned(), content))
-    .collect();
+    ]);
     for index in 0..200 {
         files.insert(format!("many/{index:03}.txt"), repetitive_text(index * 37));
     }
@@ -35,19 +32,19 @@ fn varied_files() -> Files {
 }
 
 fn packed_by_us(files: &Files, level: Level) -> Vec<u8> {
-    let inputs = files
-        .iter()
-        .map(|(name, content)| Input::memory(name.as_str(), content.as_slice()));
     let compressor = Compressor::new().level(level);
-    compressor.compress_to_writer(inputs, Vec::new()).unwrap().1
+    let packed = compressor.compress_to_writer(inputs_from(files), Vec::new());
+    packed.unwrap().1
 }
 
 fn packed_by_the_zip_crate(files: &Files) -> Vec<u8> {
+    packed_by_the_zip_crate_with(SimpleFileOptions::default(), files)
+}
+
+fn packed_by_the_zip_crate_with(options: SimpleFileOptions, files: &Files) -> Vec<u8> {
     let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
     for (name, content) in files {
-        writer
-            .start_file(name.as_str(), SimpleFileOptions::default())
-            .unwrap();
+        writer.start_file(name.as_str(), options).unwrap();
         writer.write_all(content).unwrap();
     }
     writer.finish().unwrap().into_inner()
@@ -68,10 +65,6 @@ fn read_folder(root: &Path) -> Files {
         }
     }
     files
-}
-
-fn threads(count: usize) -> Threads {
-    Threads::Exactly(NonZeroUsize::new(count).unwrap())
 }
 
 fn without_index(mut archive: Vec<u8>) -> Vec<u8> {
@@ -287,11 +280,13 @@ fn unsafe_names_are_refused_before_anything_is_written() {
         bytes[at..at + 2].copy_from_slice(b"..");
     }
     let folder = tempfile::tempdir().unwrap();
+    let archive = Archive::from_bytes(bytes).unwrap();
     let error = Extractor::new()
-        .extract(&Archive::from_bytes(bytes).unwrap(), folder.path())
+        .extract(&archive, folder.path())
         .unwrap_err();
     assert!(matches!(error, Error::UnsafePath(_)));
     assert_eq!(read_folder(folder.path()), Files::new());
+    assert_eq!(archive.verify().unwrap().files, 2);
 }
 
 fn archive_with_symlink(name: &str, target: &str, other_file: &str) -> Vec<u8> {
@@ -303,21 +298,216 @@ fn archive_with_symlink(name: &str, target: &str, other_file: &str) -> Vec<u8> {
     writer.finish().unwrap().into_inner()
 }
 
+fn extract_into(
+    folder: &Path,
+    bytes: Vec<u8>,
+    existing: ExistingFiles,
+) -> Result<ExtractSummary, Error> {
+    Extractor::new()
+        .existing_files(existing)
+        .extract(&Archive::from_bytes(bytes)?, folder)
+}
+
 #[test]
-fn symlinks_cannot_lead_out_of_the_target_folder() {
-    for (name, target, other_file) in [
-        ("link", "../outside", "file"),
-        ("link", "/etc", "file"),
-        ("link", "folder", "link/file"),
-    ] {
-        let bytes = archive_with_symlink(name, target, other_file);
+fn symlinks_that_lead_out_of_the_target_folder_are_skipped_with_a_warning() {
+    for target in ["../outside", "/etc", "a/../../outside"] {
+        let bytes = archive_with_symlink("link", target, "zz file");
+        let archive = Archive::from_bytes(bytes).unwrap();
         let folder = tempfile::tempdir().unwrap();
-        let result = Extractor::new().extract(&Archive::from_bytes(bytes).unwrap(), folder.path());
-        assert!(
-            matches!(result, Err(Error::UnsafePath(_))),
-            "{name} -> {target}"
-        );
+        let expected = [Warning::SkippedUnsafeSymlink {
+            name: "link".to_owned(),
+            target: target.to_owned(),
+        }];
+        let summary = Extractor::new().extract(&archive, folder.path()).unwrap();
+        assert_eq!(summary.warnings, expected);
+        assert_eq!(summary.symlinks, 0);
+        assert_eq!(archive.verify().unwrap().warnings, expected);
+        assert_eq!(fs::read(folder.path().join("zz file")).unwrap(), b"content");
+        assert!(folder.path().join("link").symlink_metadata().is_err());
     }
+}
+
+#[test]
+fn a_symlink_that_is_also_a_folder_is_refused() {
+    let bytes = archive_with_symlink("link", "folder", "link/file");
+    let folder = tempfile::tempdir().unwrap();
+    let result = extract_into(folder.path(), bytes, ExistingFiles::Fail);
+    assert!(matches!(result, Err(Error::UnsafePath(_))));
+}
+
+fn can_create_symlinks(folder: &Path) -> bool {
+    let bytes = archive_with_symlink("probe", "target", "target");
+    let summary = extract_into(&folder.join("probe"), bytes, ExistingFiles::Fail).unwrap();
+    summary.symlinks == 1
+}
+
+#[test]
+fn several_archives_cannot_climb_out_of_the_target_folder_through_links() {
+    let outer = tempfile::tempdir().unwrap();
+    if !can_create_symlinks(outer.path()) {
+        return;
+    }
+    let target = outer.path().join("target");
+    fs::create_dir(outer.path().join("outside")).unwrap();
+    let first = archive_with_symlink("deep/er/up", "../..", "some file");
+    extract_into(&target, first, ExistingFiles::Fail).unwrap();
+    let second = archive_with_symlink("deep/er/up/link", "../outside", "other file");
+    let result = extract_into(&target, second, ExistingFiles::Fail);
+    assert!(matches!(result, Err(Error::UnsafePath(_))));
+    assert!(!target.join("other file").exists());
+    assert!(target.join("link").symlink_metadata().is_err());
+}
+
+#[test]
+fn overwriting_with_a_link_that_cannot_be_created_keeps_the_existing_file() {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("link"), "precious").unwrap();
+    let bytes = archive_with_symlink("link", &"x".repeat(60_000), "file");
+    let summary = extract_into(folder.path(), bytes, ExistingFiles::Overwrite).unwrap();
+    assert!(matches!(
+        summary.warnings[..],
+        [Warning::SymlinkNotCreated(_)]
+    ));
+    assert_eq!(fs::read(folder.path().join("link")).unwrap(), b"precious");
+    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 2);
+}
+
+#[test]
+fn links_to_files_and_folders_can_be_overwritten() {
+    let folder = tempfile::tempdir().unwrap();
+    if !can_create_symlinks(folder.path()) {
+        return;
+    }
+    for (target, other_file) in [("folder", "folder/file"), ("file", "file")] {
+        for _ in 0..2 {
+            let bytes = archive_with_symlink("link", target, other_file);
+            let summary = extract_into(folder.path(), bytes, ExistingFiles::Overwrite).unwrap();
+            assert_eq!(summary.symlinks, 1);
+        }
+    }
+    assert_eq!(fs::read(folder.path().join("link")).unwrap(), b"content");
+}
+
+fn archive_with_same_length_names(contents: [(&str, Vec<u8>); 2], renamed: [&str; 2]) -> Vec<u8> {
+    let names = [contents[0].0.to_owned(), contents[1].0.to_owned()];
+    let mut bytes = packed_by_the_zip_crate(&named_files(contents));
+    for (old, new) in names.iter().zip(renamed) {
+        assert_eq!(old.len(), new.len());
+        while let Some(at) = bytes.windows(old.len()).position(|w| w == old.as_bytes()) {
+            bytes[at..at + old.len()].copy_from_slice(new.as_bytes());
+        }
+    }
+    bytes
+}
+
+#[test]
+fn of_entries_with_the_same_name_the_last_one_is_extracted() {
+    let contents = || {
+        [
+            ("name-1", random_bytes(3 * MIB)),
+            ("name-2", repetitive_text(3 * MIB)),
+        ]
+    };
+    for existing in [
+        ExistingFiles::Fail,
+        ExistingFiles::Skip,
+        ExistingFiles::Overwrite,
+    ] {
+        for _ in 0..5 {
+            let bytes = archive_with_same_length_names(contents(), ["same-n", "same-n"]);
+            let folder = tempfile::tempdir().unwrap();
+            let summary = extract_into(folder.path(), bytes, existing).unwrap();
+            assert_eq!(summary.files, 1);
+            assert!(matches!(
+                summary.warnings[..],
+                [Warning::SkippedSamePath { .. }]
+            ));
+            assert!(
+                read_folder(folder.path()) == named_files([("same-n", repetitive_text(3 * MIB))])
+            );
+        }
+    }
+}
+
+#[test]
+fn names_that_differ_only_in_case_are_never_mixed_up() {
+    let contents = || {
+        [
+            ("name-1", b"first".to_vec()),
+            ("name-2", b"second".to_vec()),
+        ]
+    };
+    let probe = tempfile::tempdir().unwrap();
+    fs::write(probe.path().join("a"), "").unwrap();
+    let ignores_case = probe.path().join("A").exists();
+    for (existing, survivor) in [
+        (ExistingFiles::Fail, None),
+        (ExistingFiles::Skip, Some(("README", b"first".to_vec()))),
+        (
+            ExistingFiles::Overwrite,
+            Some(("readme", b"second".to_vec())),
+        ),
+    ] {
+        let bytes = archive_with_same_length_names(contents(), ["README", "readme"]);
+        let folder = tempfile::tempdir().unwrap();
+        let result = extract_into(folder.path(), bytes, existing);
+        if !ignores_case {
+            assert_eq!(result.unwrap().files, 2);
+            continue;
+        }
+        match survivor {
+            Some(survivor) => {
+                assert_eq!(result.unwrap().files, 1);
+                assert!(read_folder(folder.path()) == named_files([survivor]));
+            }
+            None => {
+                assert!(matches!(result, Err(Error::SamePath { .. })));
+                assert_eq!(read_folder(folder.path()), Files::new());
+            }
+        }
+    }
+}
+
+#[test]
+fn very_long_paths_can_be_compressed_to_and_overwritten() {
+    let folder = tempfile::tempdir().unwrap();
+    let deep = folder.path().join("a".repeat(120)).join("b".repeat(120));
+    fs::create_dir_all(&deep).unwrap();
+    let files = named_files([("file", b"content".to_vec())]);
+    let archive = deep.join("archive.zip");
+    for _ in 0..2 {
+        Compressor::new()
+            .existing_files(ExistingFiles::Overwrite)
+            .compress(inputs_from(&files), &archive)
+            .unwrap();
+        Extractor::new()
+            .existing_files(ExistingFiles::Overwrite)
+            .extract(&Archive::open(&archive).unwrap(), deep.join("out"))
+            .unwrap();
+    }
+    assert!(read_folder(&deep.join("out")) == files);
+}
+
+#[cfg(unix)]
+#[test]
+fn folder_permissions_are_never_made_wider_than_they_are() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+    for (name, mode) in [("private", 0o777), ("strict", 0o500)] {
+        let options = SimpleFileOptions::default().unix_permissions(mode);
+        writer.add_directory(name, options).unwrap();
+    }
+    let bytes = writer.finish().unwrap().into_inner();
+    let folder = tempfile::tempdir().unwrap();
+    let private = folder.path().join("private");
+    fs::create_dir(&private).unwrap();
+    fs::set_permissions(&private, fs::Permissions::from_mode(0o700)).unwrap();
+    extract_into(folder.path(), bytes, ExistingFiles::Overwrite).unwrap();
+    let mode = |name: &str| {
+        let metadata = fs::metadata(folder.path().join(name)).unwrap();
+        metadata.permissions().mode() & 0o777
+    };
+    assert_eq!((mode("private"), mode("strict")), (0o700, 0o500));
 }
 
 #[test]
@@ -643,13 +833,8 @@ fn one_file_large_enough_to_be_written_in_order() -> Files {
 }
 
 fn stored_by_the_zip_crate(files: &Files) -> Vec<u8> {
-    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
-    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-    for (name, content) in files {
-        writer.start_file(name.as_str(), options).unwrap();
-        writer.write_all(content).unwrap();
-    }
-    writer.finish().unwrap().into_inner()
+    let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    packed_by_the_zip_crate_with(stored, files)
 }
 
 #[test]
@@ -719,8 +904,14 @@ fn only_a_single_very_large_file_is_written_in_order() {
         (&two, None),
     ] {
         let archive = Archive::from_bytes(stored_by_the_zip_crate(files)).unwrap();
-        let selection = Selection::of(&archive, &NameFilter::default()).unwrap();
-        let plan = Plan::for_files(&archive, &selection.files, &StreamSplitting::default(), 4);
+        let selection = Selection::of(&archive, &NameFilter::default(), Purpose::Extract).unwrap();
+        let plan = Plan::for_files(
+            &archive,
+            &selection.files,
+            &Target::Discard,
+            &StreamSplitting::default(),
+            4,
+        );
         let in_order = plan.file_written_in_order.map(|large_file| {
             selection.files[plan.large_files[large_file].file]
                 .entry
@@ -728,4 +919,283 @@ fn only_a_single_very_large_file_is_written_in_order() {
         });
         assert_eq!(in_order, name.filter(|_| cfg!(windows)));
     }
+}
+
+fn empty_file_with_long_compressed_data() -> Vec<u8> {
+    const EMPTY_STORED_BLOCK: [u8; 5] = [0, 0, 0, 0xff, 0xff];
+    const FINAL_EMPTY_STORED_BLOCK: [u8; 5] = [1, 0, 0, 0xff, 0xff];
+    let mut compressed = EMPTY_STORED_BLOCK.repeat(300_000);
+    compressed.extend(FINAL_EMPTY_STORED_BLOCK);
+    let compressed_len = (compressed.len() as u32).to_le_bytes();
+    let version_flags_and_method = [20, 0, 0, 0, 8, 0];
+    let time_and_checksum = [0; 8];
+
+    let mut archive = b"PK\x03\x04".to_vec();
+    archive.extend(version_flags_and_method);
+    archive.extend(time_and_checksum);
+    archive.extend(compressed_len);
+    archive.extend([0, 0, 0, 0, 1, 0, 0, 0, b'e']);
+    archive.extend(compressed);
+    let directory_start = archive.len() as u32;
+    archive.extend(b"PK\x01\x02");
+    archive.extend([20, 0]);
+    archive.extend(version_flags_and_method);
+    archive.extend(time_and_checksum);
+    archive.extend(compressed_len);
+    archive.extend([0, 0, 0, 0, 1, 0]);
+    archive.extend([0; 16]);
+    archive.push(b'e');
+    let directory_len = archive.len() as u32 - directory_start;
+    archive.extend(b"PK\x05\x06");
+    archive.extend([0, 0, 0, 0, 1, 0, 1, 0]);
+    archive.extend(directory_len.to_le_bytes());
+    archive.extend(directory_start.to_le_bytes());
+    archive.extend([0, 0]);
+    archive
+}
+
+#[test]
+fn an_empty_file_is_created_however_long_its_compressed_data_is() {
+    let bytes = empty_file_with_long_compressed_data();
+    let archive = Archive::from_bytes(bytes).unwrap();
+    let folder = TempDir::new().unwrap();
+    let summary = Extractor::new().extract(&archive, folder.path()).unwrap();
+    assert_eq!(summary.files, 1);
+    assert_eq!(archive.verify().unwrap().files, 1);
+    assert_eq!(fs::read(folder.path().join("e")).unwrap(), b"");
+}
+
+#[test]
+fn progress_adds_up_to_the_total_even_with_skipped_files_and_links() {
+    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    writer.add_symlink("link", "small", options).unwrap();
+    for (name, content) in [
+        ("small", repetitive_text(1000)),
+        ("new", repetitive_text(2000)),
+        ("large", repetitive_text(3 * MIB)),
+    ] {
+        writer.start_file(name, options).unwrap();
+        writer.write_all(&content).unwrap();
+    }
+    let archive = Archive::from_bytes(writer.finish().unwrap().into_inner()).unwrap();
+    let folder = TempDir::new().unwrap();
+    fs::write(folder.path().join("small"), "mine").unwrap();
+    fs::write(folder.path().join("large"), "mine").unwrap();
+    let (total, highest) = (AtomicU64::new(0), AtomicU64::new(0));
+    let summary = Extractor::new()
+        .existing_files(ExistingFiles::Skip)
+        .on_progress(|event| match event {
+            Event::Started { total_bytes } => total.store(total_bytes, Ordering::Relaxed),
+            Event::Advanced { done_bytes, .. } => {
+                highest.fetch_max(done_bytes, Ordering::Relaxed);
+            }
+        })
+        .extract(&archive, folder.path())
+        .unwrap();
+    assert_eq!((summary.files, summary.skipped_existing), (1, 2));
+    assert_eq!(total.into_inner(), highest.into_inner());
+}
+
+#[test]
+fn large_files_that_are_skipped_are_not_even_read() {
+    let files = Files::from([("large".to_owned(), random_bytes(3 * MIB))]);
+    let mut damaged = packed_by_the_zip_crate(&files);
+    let middle = damaged.len() / 2;
+    damaged[middle] ^= 1;
+    let folder = TempDir::new().unwrap();
+    fs::write(folder.path().join("large"), "mine").unwrap();
+    let summary = Extractor::new()
+        .existing_files(ExistingFiles::Skip)
+        .extract(&Archive::from_bytes(damaged).unwrap(), folder.path())
+        .unwrap();
+    assert_eq!(summary.skipped_existing, 1);
+}
+
+#[test]
+fn a_panic_while_extracting_reaches_the_caller_instead_of_hanging() {
+    let split = &files_with_one_stream_of_every_kind()[1];
+    let in_order = one_file_large_enough_to_be_written_in_order();
+    for archive in [
+        packed_by_the_zip_crate(split),
+        packed_by_us(&in_order, Level::FASTEST),
+    ] {
+        let archive = Archive::from_bytes(archive).unwrap();
+        let folder = TempDir::new().unwrap();
+        let mut extractor = Extractor::new().threads(threads(8)).on_progress(|event| {
+            if let Event::Advanced { .. } = event {
+                panic!("expected by this test");
+            }
+        });
+        extractor.splitting = StreamSplitting::even_tiny_streams(100_000);
+        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            extractor.extract(&archive, folder.path())
+        }));
+        assert!(outcome.is_err());
+    }
+}
+
+#[test]
+fn printing_an_entry_shows_only_that_entry() {
+    let archive = Archive::from_bytes(packed_by_us(&varied_files(), Level::default())).unwrap();
+    let shown = format!("{:?}", archive.entry("text").unwrap());
+    assert!(shown.contains("\"text\"") && !shown.contains("random"));
+}
+
+#[test]
+fn a_panic_while_filling_in_a_piece_does_not_leave_later_parts_waiting() {
+    const PART_LEN: usize = MIB;
+    const MORE_PARTS_THAN_MAY_WAIT_IN_MEMORY: usize = 10;
+    let files = named_files([("large", words_in_random_order(3 * MIB))]);
+    let archive = Archive::from_bytes(packed_by_the_zip_crate(&files)).unwrap();
+    let selection = Selection::of(&archive, &NameFilter::default(), Purpose::Extract).unwrap();
+    let folder = TempDir::new().unwrap();
+    let target = Target::Folder(TargetFolder {
+        root: folder.path().to_path_buf(),
+        existing: ExistingFiles::Fail,
+        timestamps: Timestamps::Ignore,
+    });
+    let splitting = StreamSplitting::even_tiny_streams(100_000);
+    let plan = Plan::for_files(&archive, &selection.files, &target, &splitting, 2);
+    assert!(plan.split_stream.is_some());
+    let cancel = CancelToken::new();
+    let limits = QueueLimits {
+        unit_count: 0,
+        max_open_units: 1,
+        max_running_follow_ups: usize::MAX,
+    };
+    let progress = Progress::start(None, 0);
+    let shared = Shared {
+        archive: &archive,
+        files: &selection.files,
+        plan: &plan,
+        target: &target,
+        queue: WorkQueue::new(limits, &cancel),
+        progress: &progress,
+        threads: 2,
+        spare_buffers: BufferPool::default(),
+        summary: Mutex::default(),
+    };
+    let part = || FinishedBlock {
+        bytes: vec![0; PART_LEN],
+        content: 0..PART_LEN,
+        checksum: Crc32::default(),
+        is_piece: IsPiece::No,
+    };
+    let (is_filling_in, wait_until_filling_in) = std::sync::mpsc::channel();
+    let (is_released, wait_until_released) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        let shared = &shared;
+        let first = scope.spawn(move || {
+            write_confirmed(shared, 0, PART_LEN, || {
+                is_filling_in.send(()).unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(50));
+                panic!("expected by this test")
+            })
+        });
+        wait_until_filling_in.recv().unwrap();
+        scope.spawn(move || {
+            for index in 1..MORE_PARTS_THAN_MAY_WAIT_IN_MEMORY {
+                write_confirmed(shared, (index * PART_LEN) as u64, PART_LEN, part).unwrap();
+            }
+            is_released.send(()).unwrap();
+        });
+        assert!(first.join().is_err());
+        let released = wait_until_released.recv_timeout(std::time::Duration::from_secs(20));
+        if released.is_err() {
+            std::process::abort();
+        }
+    });
+}
+
+fn entries_for(names: &[&str]) -> Files {
+    names
+        .iter()
+        .map(|&name| (name.to_owned(), name.as_bytes().to_vec()))
+        .collect()
+}
+
+#[test]
+fn only_names_that_are_the_same_file_here_count_as_the_same_path() {
+    for pair in [
+        ["ΟΔΟΣ", "οδος"],
+        ["ΟΔΟΣ", "οδοσ"],
+        ["\u{212a}", "k"],
+        ["É/a", "é/a"],
+        ["a", "b"],
+    ] {
+        let probe = tempfile::tempdir().unwrap();
+        for name in pair {
+            let path = probe.path().join(name);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, name).unwrap();
+        }
+        let expected = read_folder(probe.path()).len() as u64;
+        let folder = tempfile::tempdir().unwrap();
+        let bytes = packed_by_the_zip_crate(&entries_for(&pair));
+        let summary = extract_into(folder.path(), bytes, ExistingFiles::Overwrite).unwrap();
+        assert_eq!(summary.files, expected, "{pair:?}");
+        assert_eq!(summary.warnings.len() as u64, 2 - expected, "{pair:?}");
+        assert_eq!(
+            read_folder(folder.path()).len() as u64,
+            expected,
+            "{pair:?}"
+        );
+    }
+}
+
+#[test]
+fn a_file_is_not_given_up_for_a_link_that_is_skipped() {
+    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    writer.start_file("one", options).unwrap();
+    writer.write_all(b"real").unwrap();
+    writer.add_symlink("two", "/etc/passwd", options).unwrap();
+    let mut bytes = writer.finish().unwrap().into_inner();
+    while let Some(at) = bytes.windows(3).position(|w| w == b"two") {
+        bytes[at..at + 3].copy_from_slice(b"one");
+    }
+    let folder = tempfile::tempdir().unwrap();
+    let summary = extract_into(folder.path(), bytes, ExistingFiles::Fail).unwrap();
+    assert_eq!((summary.files, summary.warnings.len()), (1, 1));
+    assert_eq!(fs::read(folder.path().join("one")).unwrap(), b"real");
+}
+
+#[cfg(unix)]
+#[test]
+fn folder_permissions_do_not_depend_on_the_order_in_the_archive() {
+    use std::os::unix::fs::PermissionsExt;
+    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+    for (name, mode) in [("p/c", 0o700), ("p", 0o600)] {
+        let options = SimpleFileOptions::default().unix_permissions(mode);
+        writer.add_directory(name, options).unwrap();
+    }
+    let bytes = writer.finish().unwrap().into_inner();
+    let folder = tempfile::tempdir().unwrap();
+    extract_into(folder.path(), bytes, ExistingFiles::Fail).unwrap();
+    let parent = folder.path().join("p");
+    fs::set_permissions(&parent, fs::Permissions::from_mode(0o700)).unwrap();
+    let mode = fs::metadata(parent.join("c")).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o700);
+}
+
+#[test]
+fn a_different_file_in_between_does_not_hide_a_repeated_path() {
+    let names = ["\u{212a}", "k", "K"];
+    let probe = tempfile::tempdir().unwrap();
+    let mut writer = zip::ZipWriter::new(io::Cursor::new(Vec::new()));
+    for name in names {
+        fs::write(probe.path().join(name), name).unwrap();
+        writer
+            .start_file(name, SimpleFileOptions::default())
+            .unwrap();
+        writer.write_all(name.as_bytes()).unwrap();
+    }
+    let bytes = writer.finish().unwrap().into_inner();
+    let expected = read_folder(probe.path()).len();
+    let folder = tempfile::tempdir().unwrap();
+    let summary = extract_into(folder.path(), bytes, ExistingFiles::Overwrite).unwrap();
+    assert_eq!(summary.files as usize, expected);
+    assert_eq!(summary.warnings.len(), names.len() - expected);
+    assert_eq!(read_folder(folder.path()).len(), expected);
 }

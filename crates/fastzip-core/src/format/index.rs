@@ -25,7 +25,7 @@ pub(crate) struct IndexedFile {
     pub(crate) blocks: Vec<BlockRecord>,
 }
 
-pub(crate) fn put_index(files: &[IndexedFile], block_size: BlockSize, out: &mut Vec<u8>) {
+pub(crate) fn put_index(files: &[IndexedFile], out: &mut Vec<u8>) {
     if files.is_empty() {
         return;
     }
@@ -41,7 +41,7 @@ pub(crate) fn put_index(files: &[IndexedFile], block_size: BlockSize, out: &mut 
         }
     }
     let body_len = (out.len() - start) as u64;
-    out.put_u32(block_size.field());
+    out.put_u32(BlockSize::STANDARD.field());
     out.put_u32(files.len() as u32);
     out.put_u64(body_len);
     let crc32 = crc32(&out[start..]);
@@ -60,6 +60,15 @@ pub(crate) fn index_len_from_footer(footer: &[u8; INDEX_FOOTER_LEN]) -> Option<u
     let mut checked = Cursor::new(checked);
     checked.skip(8).ok()?;
     checked.u64().ok()?.checked_add(INDEX_FOOTER_LEN as u64)
+}
+
+#[derive(Debug)]
+pub(crate) struct UnusableIndex;
+
+impl From<FormatError> for UnusableIndex {
+    fn from(_: FormatError) -> Self {
+        Self
+    }
 }
 
 #[derive(Debug)]
@@ -82,19 +91,19 @@ impl VerifiedIndex {
             .map(Vec::as_slice)
     }
 
-    pub(crate) fn verify(index: &[u8], entries: &[CheckedEntry]) -> Result<Self, FormatError> {
+    pub(crate) fn verify(index: &[u8], entries: &[CheckedEntry]) -> Result<Self, UnusableIndex> {
         let (body, footer) = index
             .split_last_chunk::<INDEX_FOOTER_LEN>()
-            .ok_or(FormatError::DamagedIndex)?;
+            .ok_or(UnusableIndex)?;
         if index_len_from_footer(footer) != Some(index.len() as u64) {
-            return Err(FormatError::DamagedIndex);
+            return Err(UnusableIndex);
         }
         let mut footer = Cursor::new(footer);
-        let block_size = BlockSize::from_archive(footer.u32()?).ok_or(FormatError::DamagedIndex)?;
+        let block_size = BlockSize::from_archive(footer.u32()?).ok_or(UnusableIndex)?;
         let file_count = footer.u32()?;
         footer.skip(8)?;
         if footer.u32()? != crc32(&index[..body.len() + CHECKED_FOOTER_LEN]) {
-            return Err(FormatError::DamagedIndex);
+            return Err(UnusableIndex);
         }
 
         let mut unmatched: HashMap<ArchiveOffset, &CheckedEntry> = entries
@@ -106,16 +115,14 @@ impl VerifiedIndex {
         let mut blocks_by_file = HashMap::new();
         for _ in 0..file_count {
             let file = parse_file(&mut files)?;
-            let entry = unmatched
-                .remove(&file.header_offset)
-                .ok_or(FormatError::DamagedIndex)?;
+            let entry = unmatched.remove(&file.header_offset).ok_or(UnusableIndex)?;
             if !describes(&file, entry, block_size) {
-                return Err(FormatError::DamagedIndex);
+                return Err(UnusableIndex);
             }
             blocks_by_file.insert(file.header_offset, file.blocks);
         }
         if !files.is_empty() {
-            return Err(FormatError::DamagedIndex);
+            return Err(UnusableIndex);
         }
         Ok(Self {
             block_size,
@@ -124,7 +131,7 @@ impl VerifiedIndex {
     }
 }
 
-fn parse_file(cursor: &mut Cursor<'_>) -> Result<IndexedFile, FormatError> {
+fn parse_file(cursor: &mut Cursor<'_>) -> Result<IndexedFile, UnusableIndex> {
     let mut record = Cursor::new(cursor.take(FILE_RECORD_LEN)?);
     let header_offset = ArchiveOffset(record.u64()?);
     let compressed = CompressedLen(record.u64()?);
@@ -134,7 +141,7 @@ fn parse_file(cursor: &mut Cursor<'_>) -> Result<IndexedFile, FormatError> {
         .take(
             block_count
                 .checked_mul(BLOCK_RECORD_LEN)
-                .ok_or(FormatError::DamagedIndex)?,
+                .ok_or(UnusableIndex)?,
         )?
         .as_chunks::<BLOCK_RECORD_LEN>()
         .0

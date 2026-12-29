@@ -3,13 +3,12 @@ use sirocco::deflate::{Encoder, Flush, Level, compress_bound};
 use sirocco::inflate::Decoder;
 
 use super::{
-    BlockCompressor, BlockDecompressor, BlockPosition, CorruptData, Effort, StreamDecoder,
-    StreamProgress, StreamRest,
+    BlockCompressor, BlockDecompressor, BlockPosition, CorruptData, Effort, HISTORY_LEN,
+    StreamDecoder, StreamProgress, StreamRest,
 };
 
 const SYNC_FLUSH_LEN: usize = 16;
 const EMPTY_FINAL_BLOCK: [u8; 2] = [0x03, 0x00];
-const HISTORY_LEN: usize = 32 << 10;
 
 pub(crate) struct SiroccoCompressor {
     encoder: Encoder,

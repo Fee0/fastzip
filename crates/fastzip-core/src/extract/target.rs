@@ -1,4 +1,5 @@
 use crate::checksum::Crc32;
+use crate::sync::IgnorePoison;
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions};
 use std::io;
@@ -9,106 +10,97 @@ use std::time::SystemTime;
 
 use tempfile::NamedTempFile;
 
+use super::large_write::FinishedBlock;
 use super::plan::SelectedFile;
-use super::worker::FinishedBlock;
 use super::write_order::WriteOrder;
 use crate::archive::Entry;
 use crate::error::{Action, IoContext};
-use crate::storage::PositionalFile;
+use crate::storage::{PositionalFile, renamable, temporary_file_beside};
 use crate::{Error, ExistingFiles, Timestamps};
 
 pub(super) enum Target {
     Discard,
-    Folder {
-        root: PathBuf,
-        existing: ExistingFiles,
-        timestamps: Timestamps,
-    },
+    Folder(TargetFolder),
 }
 
-enum Unfinished {
-    New { file: File, path: PathBuf },
-    Replacement { file: NamedTempFile, path: PathBuf },
+pub(super) struct TargetFolder {
+    pub(super) root: PathBuf,
+    pub(super) existing: ExistingFiles,
+    pub(super) timestamps: Timestamps,
 }
 
-pub(super) struct UnfinishedFile {
-    state: Option<Unfinished>,
-    modified: Option<SystemTime>,
-}
-
-impl Drop for UnfinishedFile {
-    fn drop(&mut self) {
-        if let Some(Unfinished::New { file, path }) = self.state.take() {
-            drop(file);
-            let _ = fs::remove_file(path);
-        }
-    }
-}
-
-impl UnfinishedFile {
-    fn create(
-        path: PathBuf,
-        existing: ExistingFiles,
-        timestamps: Timestamps,
-        entry: &Entry,
-    ) -> Result<Option<Self>, Error> {
-        let state = match create_with_folder(&path, &new_file_options(entry)) {
-            Ok(file) => Unfinished::New { file, path },
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => match existing {
+impl TargetFolder {
+    fn create(&self, file: &SelectedFile<'_>) -> Result<Option<UnfinishedFile>, Error> {
+        let path = file.path.inside(&self.root);
+        let entry = file.entry;
+        let content = match create_with_folder(&path, &new_file_options(entry)) {
+            Ok(file) => Unfinished::New(file),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => match self.existing {
                 ExistingFiles::Fail => return Err(Error::AlreadyExists(path)),
                 ExistingFiles::Skip => return Ok(None),
-                ExistingFiles::Overwrite => Unfinished::Replacement {
-                    file: replacement_for(&path, entry).during(Action::Create, &path)?,
-                    path,
-                },
+                ExistingFiles::Overwrite => Unfinished::Replacement(
+                    replacement_for(&path, entry).during(Action::Create, &path)?,
+                ),
             },
             Err(error) => return Err(error).during(Action::Create, &path),
         };
-        Ok(Some(Self {
-            state: Some(state),
-            modified: match timestamps {
+        Ok(Some(UnfinishedFile {
+            content: Some(content),
+            path,
+            modified: match self.timestamps {
                 Timestamps::Restore => entry.modified(),
                 Timestamps::Ignore => None,
             },
         }))
     }
+}
 
+enum Unfinished {
+    New(File),
+    Replacement(NamedTempFile),
+}
+
+pub(super) struct UnfinishedFile {
+    content: Option<Unfinished>,
+    path: PathBuf,
+    modified: Option<SystemTime>,
+}
+
+impl Drop for UnfinishedFile {
+    fn drop(&mut self) {
+        if let Some(Unfinished::New(file)) = self.content.take() {
+            drop(file);
+            let _ = fs::remove_file(&self.path);
+        }
+    }
+}
+
+impl UnfinishedFile {
     fn file(&self) -> &File {
-        match self.state.as_ref() {
-            Some(Unfinished::New { file, .. }) => file,
-            Some(Unfinished::Replacement { file, .. }) => file.as_file(),
-            None => unreachable!("only finishing or dropping takes the state"),
+        match self.content.as_ref() {
+            Some(Unfinished::New(file)) => file,
+            Some(Unfinished::Replacement(file)) => file.as_file(),
+            None => unreachable!("only finishing or dropping takes the content"),
         }
     }
 
-    fn path(&self) -> &Path {
-        match self.state.as_ref() {
-            Some(Unfinished::New { path, .. } | Unfinished::Replacement { path, .. }) => path,
-            None => unreachable!("only finishing or dropping takes the state"),
-        }
-    }
-
-    fn write_at(&self, bytes: &[u8], offset: u64) -> Result<(), Error> {
+    pub(super) fn write_at(&self, bytes: &[u8], offset: u64) -> Result<(), Error> {
         self.file()
             .write_fully_at(bytes, offset)
-            .during(Action::Write, self.path())
+            .during(Action::Write, &self.path)
     }
 
-    fn restore_modified(&self) -> Result<(), Error> {
-        match self.modified {
-            Some(modified) => self
-                .file()
+    fn finish(mut self) -> Result<(), Error> {
+        if let Some(modified) = self.modified {
+            self.file()
                 .set_modified(modified)
-                .during(Action::Write, self.path()),
-            None => Ok(()),
+                .during(Action::Write, &self.path)?;
         }
-    }
-
-    fn keep(mut self) -> Result<(), Error> {
-        if let Some(Unfinished::Replacement { file, path }) = self.state.take() {
-            file.persist(&path)
+        if let Some(Unfinished::Replacement(file)) = self.content.take() {
+            let destination = renamable(&self.path).during(Action::Create, &self.path)?;
+            file.persist(destination)
                 .map_err(|failed| failed.error)
-                .during(Action::Create, &path)?;
+                .during(Action::Create, &self.path)?;
         }
         Ok(())
     }
@@ -147,16 +139,7 @@ fn replacement_for(path: &Path, entry: &Entry) -> io::Result<NamedTempFile> {
     if path.is_dir() {
         return Err(io::ErrorKind::IsADirectory.into());
     }
-    let folder = path.parent().unwrap_or(Path::new("."));
-    let mut builder = tempfile::Builder::new();
-    builder.prefix(".fastzip-").suffix(".tmp");
-    #[cfg(unix)]
-    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(
-        entry.unix_permissions().unwrap_or(0o666),
-    ));
-    #[cfg(not(unix))]
-    let _ = entry;
-    builder.tempfile_in(folder)
+    temporary_file_beside(path, entry.unix_permissions().unwrap_or(0o666))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,11 +151,9 @@ pub(super) enum Outcome {
 impl Target {
     pub(super) fn skips(&self, file: &SelectedFile<'_>) -> bool {
         match self {
-            Self::Folder {
-                root,
-                existing: ExistingFiles::Skip,
-                ..
-            } => file.path.inside(root).symlink_metadata().is_ok(),
+            Self::Folder(folder) if folder.existing == ExistingFiles::Skip => {
+                file.path.inside(&folder.root).symlink_metadata().is_ok()
+            }
             _ => false,
         }
     }
@@ -182,21 +163,12 @@ impl Target {
         file: &SelectedFile<'_>,
         content: &[u8],
     ) -> Result<Outcome, Error> {
-        if let Self::Folder {
-            root,
-            existing,
-            timestamps,
-        } = self
-        {
-            let path = file.path.inside(root);
-            let Some(unfinished) =
-                UnfinishedFile::create(path, *existing, *timestamps, file.entry)?
-            else {
+        if let Self::Folder(folder) = self {
+            let Some(unfinished) = folder.create(file)? else {
                 return Ok(Outcome::SkippedExisting);
             };
             unfinished.write_at(content, 0)?;
-            unfinished.restore_modified()?;
-            unfinished.keep()?;
+            unfinished.finish()?;
         }
         Ok(Outcome::Extracted)
     }
@@ -212,27 +184,13 @@ enum LargeDestination {
     Skipped,
     Discarded,
     File(Arc<UnfinishedFile>),
+    Finished,
 }
 
 struct LargeState {
     destination: LargeDestination,
     missing_bytes: u64,
     checksums: BTreeMap<u64, Crc32>,
-}
-
-pub(super) enum LargeWriter {
-    Skip,
-    Discard,
-    File(Arc<UnfinishedFile>),
-}
-
-impl LargeWriter {
-    pub(super) fn write_at(&self, bytes: &[u8], offset: u64) -> Result<(), Error> {
-        match self {
-            Self::File(file) => file.write_at(bytes, offset),
-            Self::Skip | Self::Discard => Ok(()),
-        }
-    }
 }
 
 impl LargeOutput {
@@ -248,58 +206,48 @@ impl LargeOutput {
     }
 
     fn lock(&self) -> MutexGuard<'_, LargeState> {
-        self.state
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.state.lock().ignore_poison()
     }
 
-    pub(super) fn writer(
+    pub(super) fn is_finished(&self) -> bool {
+        matches!(self.lock().destination, LargeDestination::Finished)
+    }
+
+    pub(super) fn open(
         &self,
         file: &SelectedFile<'_>,
         target: &Target,
-    ) -> Result<LargeWriter, Error> {
+    ) -> Result<Option<Arc<UnfinishedFile>>, Error> {
         let mut state = self.lock();
         if let LargeDestination::NotOpened = state.destination {
             state.destination = match target {
                 Target::Discard => LargeDestination::Discarded,
-                Target::Folder {
-                    root,
-                    existing,
-                    timestamps,
-                } => {
-                    match UnfinishedFile::create(
-                        file.path.inside(root),
-                        *existing,
-                        *timestamps,
-                        file.entry,
-                    )? {
-                        None => LargeDestination::Skipped,
-                        Some(unfinished) => {
-                            unfinished
-                                .file()
-                                .set_len(file.entry.size())
-                                .during(Action::Write, unfinished.path())?;
-                            LargeDestination::File(Arc::new(unfinished))
-                        }
+                Target::Folder(folder) => match folder.create(file)? {
+                    None => LargeDestination::Skipped,
+                    Some(unfinished) => {
+                        unfinished
+                            .file()
+                            .set_len(file.entry.size())
+                            .during(Action::Write, &unfinished.path)?;
+                        LargeDestination::File(Arc::new(unfinished))
                     }
-                }
+                },
             };
         }
         Ok(match &state.destination {
-            LargeDestination::NotOpened | LargeDestination::Skipped => LargeWriter::Skip,
-            LargeDestination::Discarded => LargeWriter::Discard,
-            LargeDestination::File(file) => LargeWriter::File(Arc::clone(file)),
+            LargeDestination::File(file) => Some(Arc::clone(file)),
+            _ => None,
         })
     }
 
     pub(super) fn part_done(
         &self,
         file: &SelectedFile<'_>,
-        writer: LargeWriter,
+        opened: Option<Arc<UnfinishedFile>>,
         part: Range<u64>,
         checksum: Crc32,
     ) -> Result<Option<Outcome>, Error> {
-        drop(writer);
+        drop(opened);
         let mut state = self.lock();
         state.checksums.insert(part.start, checksum);
         state.missing_bytes = state
@@ -314,21 +262,22 @@ impl LargeOutput {
             whole.append(*part);
         }
         if whole.value() != file.entry.crc32() {
-            state.destination = LargeDestination::Skipped;
+            state.destination = LargeDestination::Finished;
             return Err(file.entry.damaged());
         }
-        let destination = std::mem::replace(&mut state.destination, LargeDestination::Skipped);
+        let destination = std::mem::replace(&mut state.destination, LargeDestination::Finished);
         drop(state);
         match destination {
             LargeDestination::File(shared) => {
                 let Some(unfinished) = Arc::into_inner(shared) else {
-                    unreachable!("every part returns its writer before the last one finishes");
+                    unreachable!("every part returns its file before the last one finishes");
                 };
-                unfinished.restore_modified()?;
-                unfinished.keep()?;
+                unfinished.finish()?;
             }
             LargeDestination::Skipped => return Ok(Some(Outcome::SkippedExisting)),
-            LargeDestination::NotOpened | LargeDestination::Discarded => {}
+            LargeDestination::NotOpened
+            | LargeDestination::Discarded
+            | LargeDestination::Finished => {}
         }
         Ok(Some(Outcome::Extracted))
     }

@@ -18,12 +18,13 @@ fn main() -> ExitCode {
         Ok(arguments) => arguments,
         Err(error) => return report_unusable_arguments(&error),
     };
-    let reporter = Reporter::new(arguments.command.output_format());
+    let reporter = Reporter::new(arguments.output_format());
     let cancel = CancelToken::new();
     if let Err(error) = cancel_on_interrupt(&cancel) {
         reporter.warning(&format!("Ctrl+C will not clean up: {error}"));
     }
-    match commands::run(arguments.command, &reporter, &cancel) {
+    let outcome = commands::run(arguments.command, &reporter, &cancel);
+    match outcome.and_then(|()| reporter.refuse_incomplete_output()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
             reporter.failure(&failure);
@@ -48,10 +49,41 @@ fn report_unusable_arguments(error: &clap::Error) -> ExitCode {
 
 fn cancel_on_interrupt(cancel: &CancelToken) -> Result<(), ctrlc::Error> {
     let cancel = cancel.clone();
-    ctrlc::set_handler(move || {
-        if cancel.is_cancelled() {
-            std::process::exit(failure::CANCELLED_EXIT_CODE.into());
+    keep_ignored_signals_ignored(|| ctrlc::set_handler(move || cancel_or_exit(&cancel)))
+}
+
+fn cancel_or_exit(cancel: &CancelToken) {
+    if cancel.is_cancelled() {
+        std::process::exit(failure::CANCELLED_EXIT_CODE.into());
+    }
+    cancel.cancel();
+}
+
+#[cfg(not(unix))]
+fn keep_ignored_signals_ignored<E>(
+    install_handler: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    install_handler()
+}
+
+#[cfg(unix)]
+fn keep_ignored_signals_ignored<E>(
+    install_handler: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    use nix::sys::signal::{SigHandler, Signal, signal};
+
+    let previous_handlers = [Signal::SIGHUP, Signal::SIGINT, Signal::SIGTERM].map(|kind| {
+        // SAFETY: ignoring a signal installs no code that could run in a signal handler.
+        (kind, unsafe { signal(kind, SigHandler::SigIgn) })
+    });
+    let installed = install_handler();
+    for (kind, previous) in previous_handlers {
+        if let Ok(previous) = previous
+            && (installed.is_err() || matches!(previous, SigHandler::SigIgn))
+        {
+            // SAFETY: this only puts back what was set for the signal before.
+            let _ = unsafe { signal(kind, previous) };
         }
-        cancel.cancel();
-    })
+    }
+    installed
 }
