@@ -1,4 +1,4 @@
-Old: 178e761. New: the first build of versions-windows.txt, in WSL. The final build does not write in order on Linux.
+Old: 51c6e79. New: the first build of versions-windows.txt, in WSL. The final build does not write in order on Linux.
 own big.tar              4 threads: old  270 ms   new  274 ms, 0.99x (0.92 to 1.59)
 own big.tar             16 threads: old  273 ms   new  294 ms, 0.93x (0.72 to 1.04)
 own enwik8               4 threads: old   78 ms   new   83 ms, 0.94x (0.79 to 1.14)

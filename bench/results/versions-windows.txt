@@ -1,4 +1,4 @@
-Old: 178e761. First build: indexed files over 1 MiB and stored files from 64 MiB are written in order. 9 rounds.
+Old: 51c6e79. First build: indexed files over 1 MiB and stored files from 64 MiB are written in order. 9 rounds.
 "foreign" archives are written the same way by both builds, so their differences are noise.
 own big.tar              1 threads: old  501 ms   new  503 ms, 1.00x (0.95 to 1.01)
 own big.tar              4 threads: old  221 ms   new  199 ms, 1.11x (0.99 to 1.33)
@@ -29,7 +29,7 @@ foreign enwik8           4 threads: old  121 ms   new  117 ms, 1.03x (0.99 to 1.
 foreign enwik8           8 threads: old  120 ms   new  121 ms, 0.99x (0.95 to 1.08)
 foreign enwik8          16 threads: old  114 ms   new  120 ms, 0.95x (0.82 to 1.08)
 
-Second build (b089676): only files from 64 MiB are written in order. 25 rounds.
+Second build (e3dd514): only files from 64 MiB are written in order. 25 rounds.
 own big.tar              4 threads: old  220 ms   new  200 ms, 1.10x (1.05 to 1.14)
 own big.tar             16 threads: old  219 ms   new  192 ms, 1.14x (1.05 to 1.18)
 own four enwik8          4 threads: old  184 ms   new  182 ms, 1.01x (0.95 to 1.04)
