@@ -798,6 +798,7 @@ dependencies = [
  "sirocco",
  "tempfile",
  "thiserror 2.0.24",
+ "unicode-normalization",
  "windows-sys 0.61.2",
  "zip",
 ]

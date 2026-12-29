@@ -1042,6 +1042,9 @@ fn only_names_that_are_the_same_file_here_count_as_the_same_path() {
         ["ΟΔΟΣ", "οδοσ"],
         ["\u{212a}", "k"],
         ["É/a", "é/a"],
+        ["\u{e9}", "e\u{301}"],
+        ["\u{c9}/a", "e\u{301}/a"],
+        ["straße", "STRASSE"],
         ["a", "b"],
     ] {
         let probe = tempfile::tempdir().unwrap();

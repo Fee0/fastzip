@@ -34,7 +34,7 @@ impl Selection<'_> {
             .collect();
         for file in clashing {
             let number = next_number
-                .entry(without_case(file.path.as_str()).into_owned())
+                .entry(spelling_shared_by_possible_clashes(file.path.as_str()).into_owned())
                 .or_insert(NUMBER_OF_SECOND_FILE);
             loop {
                 let path = file.path.numbered(*number);
@@ -55,7 +55,7 @@ impl Selection<'_> {
             .chain(folders.iter().copied())
             .map(|path| {
                 let mut hasher = DefaultHasher::new();
-                hasher.write(without_case(path).as_bytes());
+                hasher.write(spelling_shared_by_possible_clashes(path).as_bytes());
                 hasher.finish()
             })
             .collect();
@@ -64,34 +64,54 @@ impl Selection<'_> {
     }
 }
 
-fn without_case(path: &str) -> Cow<'_, str> {
-    if path
-        .bytes()
-        .any(|b| b.is_ascii_uppercase() || !b.is_ascii())
-    {
-        path.chars().flat_map(char::to_lowercase).collect()
+fn spelling_shared_by_possible_clashes(path: &str) -> Cow<'_, str> {
+    if !path.is_ascii() {
+        decomposed(&without_case(&decomposed(path)))
+            .into_owned()
+            .into()
+    } else if path.bytes().any(|b| b.is_ascii_uppercase()) {
+        path.to_ascii_lowercase().into()
     } else {
         path.into()
     }
 }
 
+fn without_case(path: &str) -> String {
+    path.chars()
+        .flat_map(char::to_uppercase)
+        .flat_map(char::to_lowercase)
+        .collect()
+}
+
+#[cfg(target_os = "macos")]
+fn decomposed(path: &str) -> Cow<'_, str> {
+    use unicode_normalization::UnicodeNormalization;
+
+    path.nfd().collect()
+}
+
+#[cfg(not(target_os = "macos"))]
+fn decomposed(path: &str) -> Cow<'_, str> {
+    path.into()
+}
+
 struct TakenPaths<'r> {
-    by_name_without_case: HashMap<String, Vec<String>>,
+    by_shared_spelling: HashMap<String, Vec<String>>,
     names: NameComparison<'r>,
 }
 
 impl<'r> TakenPaths<'r> {
     fn inside(root: &'r Path) -> Self {
         Self {
-            by_name_without_case: HashMap::new(),
+            by_shared_spelling: HashMap::new(),
             names: NameComparison::inside(root),
         }
     }
 
     fn take(&mut self, path: &str) -> bool {
         let similar = self
-            .by_name_without_case
-            .entry(without_case(path).into_owned())
+            .by_shared_spelling
+            .entry(spelling_shared_by_possible_clashes(path).into_owned())
             .or_default();
         let is_free = !similar
             .iter()

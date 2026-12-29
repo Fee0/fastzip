@@ -367,7 +367,12 @@ fn size_and_time_of_files_with_a_second_name_are_the_current_ones() {
 
 #[test]
 fn deeply_nested_folders_need_no_deep_stack() {
-    const DEPTH: usize = 1000;
+    const LONGEST_PATH_ON_MACOS: usize = 1024;
+    const DEPTH: usize = if cfg!(target_os = "macos") {
+        LONGEST_PATH_ON_MACOS * 2 / 5
+    } else {
+        1000
+    };
     const SMALL_STACK_BYTES: usize = 256 << 10;
     let folder = TempDir::new().unwrap();
     let input = folder.path().join("a");
