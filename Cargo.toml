@@ -39,7 +39,7 @@ iced = { version = "0.15.0-dev", default-features = false, features = [
     "x11",
 ] }
 iced_test = { version = "0.15.0-dev", default-features = false }
-icedcn = { git = "https://github.com/airstrike/icedcn", branch = "master", default-features = false, features = [
+icedcn = { git = "https://github.com/airstrike/icedcn", rev = "ac4e16039997eb649f22cb078f00e9d5c32a936b", default-features = false, features = [
     "symbols",
     "vello-cpu",
 ] }
@@ -74,13 +74,13 @@ codegen-units = 1
 opt-level = 2
 
 [patch.crates-io]
-iced = { git = "https://github.com/airstrike/iced.git", branch = "dev" }
-iced_core = { git = "https://github.com/airstrike/iced.git", branch = "dev" }
-iced_graphics = { git = "https://github.com/airstrike/iced.git", branch = "dev" }
-iced_renderer = { git = "https://github.com/airstrike/iced.git", branch = "dev" }
-iced_runtime = { git = "https://github.com/airstrike/iced.git", branch = "dev" }
-iced_test = { git = "https://github.com/airstrike/iced.git", branch = "dev" }
-iced_widget = { git = "https://github.com/airstrike/iced.git", branch = "dev" }
+iced = { git = "https://github.com/airstrike/iced.git", rev = "e47bdffcdbf7054f8302fac04107b6a11a3f9bb4" }
+iced_core = { git = "https://github.com/airstrike/iced.git", rev = "e47bdffcdbf7054f8302fac04107b6a11a3f9bb4" }
+iced_graphics = { git = "https://github.com/airstrike/iced.git", rev = "e47bdffcdbf7054f8302fac04107b6a11a3f9bb4" }
+iced_renderer = { git = "https://github.com/airstrike/iced.git", rev = "e47bdffcdbf7054f8302fac04107b6a11a3f9bb4" }
+iced_runtime = { git = "https://github.com/airstrike/iced.git", rev = "e47bdffcdbf7054f8302fac04107b6a11a3f9bb4" }
+iced_test = { git = "https://github.com/airstrike/iced.git", rev = "e47bdffcdbf7054f8302fac04107b6a11a3f9bb4" }
+iced_widget = { git = "https://github.com/airstrike/iced.git", rev = "e47bdffcdbf7054f8302fac04107b6a11a3f9bb4" }
 
 [patch."https://github.com/hecrj/cosmic-text.git"]
 cosmic-text = { git = "https://github.com/airstrike/cosmic-text", branch = "dev" }
