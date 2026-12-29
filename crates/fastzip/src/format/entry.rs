@@ -44,6 +44,23 @@ pub enum Method {
     Other(u16),
 }
 
+impl std::fmt::Display for Method {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let name = match self {
+            Self::Stored => "stored",
+            Self::Deflated => "Deflate",
+            Self::Other(9) => "Deflate64",
+            Self::Other(12) => "BZIP2",
+            Self::Other(14) => "LZMA",
+            Self::Other(93) => "Zstandard",
+            Self::Other(95) => "XZ",
+            Self::Other(98) => "PPMd",
+            Self::Other(number) => return write!(f, "number {number}"),
+        };
+        f.write_str(name)
+    }
+}
+
 impl Method {
     fn from_field(field: u16) -> Self {
         match field {
@@ -53,7 +70,8 @@ impl Method {
         }
     }
 
-    fn field(self) -> u16 {
+    /// The number of this method in the ZIP specification.
+    pub fn number(self) -> u16 {
         match self {
             Self::Stored => 0,
             Self::Deflated => 8,
@@ -160,7 +178,7 @@ impl EntryDescription {
         out.put_u32(LOCAL_SIGNATURE);
         out.put_u16(self.version_needed());
         out.put_u16(self.flags(sizes));
-        out.put_u16(content.method.field());
+        out.put_u16(content.method.number());
         out.put_u32(self.modified.dos_local_time);
         out.put_u32(crc32);
         if has_zip64 {
@@ -230,7 +248,7 @@ impl EntryDescription {
         out.put_u16(CREATED_ON_UNIX << 8 | version);
         out.put_u16(version);
         out.put_u16(self.flags(sizes));
-        out.put_u16(content.method.field());
+        out.put_u16(content.method.number());
         out.put_u32(self.modified.dos_local_time);
         out.put_u32(content.crc32);
         out.put_u32(compressed.field());

@@ -32,7 +32,9 @@ impl From<Error> for Failure {
             Error::UnsupportedMethod { .. } => "This archive uses unsupported compression",
             Error::UnsafePath(_) => "This archive is not safe to extract",
             Error::AlreadyExists(_) => "A file already exists",
-            Error::Io { .. } | Error::Output(_) => "A file could not be read or written",
+            Error::Io { .. } | Error::Output(_) | Error::NoSuchFolder(_) | Error::NotAFolder(_) => {
+                "A file could not be read or written"
+            }
             Error::NothingToCompress => "There is nothing to compress",
             Error::DuplicateName(_) => "Two items have the same name",
             _ => "This did not work",

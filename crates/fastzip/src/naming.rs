@@ -46,7 +46,7 @@ fn with_archive_extension(name: &OsStr) -> OsString {
     name
 }
 
-/// Where to extract an archive without nesting a folder of the same name twice.
+/// Where to extract an archive without nesting a file or folder in a folder of the same name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExtractionFolder {
     root: PathBuf,
@@ -71,13 +71,21 @@ impl ExtractionFolder {
         let is_in_archive = archive
             .only_top_folder()
             .is_some_and(|top| name.to_str() == Some(top));
-        let shown = parent.join(name);
-        let root = if !is_in_archive {
-            shown.clone()
-        } else if parent.as_os_str().is_empty() {
-            PathBuf::from(".")
+        let is_only_file =
+            matches!(archive.entries(), [file] if name.to_str() == Some(file.name()));
+        let parent_folder = if parent.as_os_str().is_empty() {
+            Path::new(".")
         } else {
-            parent.to_path_buf()
+            parent
+        };
+        if is_only_file {
+            return Some(Self::exactly(parent_folder.to_path_buf()));
+        }
+        let shown = parent.join(name);
+        let root = if is_in_archive {
+            parent_folder.to_path_buf()
+        } else {
+            shown.clone()
         };
         Some(Self { root, shown })
     }
@@ -128,6 +136,13 @@ mod tests {
         assert_eq!(root_of("photos.zip", "photos/a"), downloads);
         assert_eq!(root_of("photos.zip", "a"), downloads.join("photos"));
         assert_eq!(root_of("photos.zip", "other/a"), downloads.join("photos"));
+    }
+
+    #[test]
+    fn a_compressed_file_returns_to_its_own_folder() {
+        let downloads = Path::new("downloads");
+        assert_eq!(root_of("notes.txt.zip", "notes.txt"), downloads);
+        assert_eq!(root_of("notes.zip", "notes.txt"), downloads.join("notes"));
     }
 
     #[test]

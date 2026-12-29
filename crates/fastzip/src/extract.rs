@@ -12,7 +12,7 @@ mod tests;
 mod worker;
 mod write_order;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::fs;
 use std::io;
@@ -26,10 +26,14 @@ use crate::buffers::BufferPool;
 use crate::codec::DefaultDecompressor;
 use crate::engine::{Job, QueueLimits, WorkQueue, run_workers};
 use crate::error::{Action, Counted, IoContext};
-use crate::filter::NameFilter;
+use crate::filter::{NameFilter, name_and_parent_folders};
 use crate::progress::{EventHandler, Progress};
+use crate::storage::refuse_file_as_folder;
 use crate::sync::IgnorePoison;
-use crate::{CancelToken, Error, Event, ExistingFiles, Result, Threads, Timestamps, Warning};
+use crate::{
+    CancelToken, Entry, EntryKind, Error, Event, ExistingFiles, Result, Threads, Timestamps,
+    Warning,
+};
 use links::{LinkOutcome, LinkTargets, create_link, refuse_links_below_links};
 pub(crate) use path::is_usable_file_name;
 use plan::{Plan, Purpose, SelectedFile, Selection, WorkUnit, total_bytes};
@@ -187,6 +191,7 @@ impl<'h> Extractor<'h> {
         let (selection, targets) = self.select_for_writing(archive, root)?;
         let folders = selection.folders()?;
         refuse_links_below_links(&selection.symlinks, root)?;
+        refuse_file_as_folder(root)?;
         fs::create_dir_all(root).during(Action::Create, root)?;
 
         let target = Target::Folder(TargetFolder {
@@ -261,6 +266,68 @@ impl<'h> Extractor<'h> {
         selection.symlinks.retain(|link| targets.of(link).is_some());
         selection.number_clashing_files(root)?;
         Ok((selection, targets))
+    }
+
+    /// The entries that the names and patterns select.
+    ///
+    /// Fails with [`Error::NoSuchEntry`] if a name given to [`only`](Self::only) is not in the archive.
+    pub fn selected<'a>(&self, archive: &'a Archive<'_>) -> Result<Vec<&'a Entry>> {
+        let mut missing: HashSet<&str> = self.filter.selected_names().collect();
+        for entry in archive.entries() {
+            if missing.is_empty() {
+                break;
+            }
+            for name in name_and_parent_folders(entry.name().trim_end_matches('/')) {
+                missing.remove(name);
+            }
+        }
+        if let Some(name) = missing.into_iter().min() {
+            return Err(Error::NoSuchEntry(name.to_owned()));
+        }
+        let entries = archive.entries().iter();
+        Ok(entries
+            .filter(|entry| self.filter.admits(entry.name()))
+            .collect())
+    }
+
+    /// Checks all selected files, even after finding a damaged one, and returns the damaged ones.
+    ///
+    /// [`verify`](Self::verify) is faster, but stops at the first damaged file.
+    pub fn damaged_entries<'a>(&self, archive: &'a Archive<'_>) -> Result<Vec<&'a Entry>> {
+        let entries = self.selected(archive)?;
+        let next = AtomicUsize::new(0);
+        let damaged = Mutex::new(Vec::new());
+        let failure = Mutex::new(None);
+        run_workers(self.threads.count().min(entries.len()), || {
+            let mut reader = archive.reader();
+            let mut discard = Discard(&self.cancel);
+            loop {
+                let position = next.fetch_add(1, Ordering::Relaxed);
+                let Some(entry) = entries.get(position) else {
+                    return;
+                };
+                if entry.kind() == EntryKind::Directory {
+                    continue;
+                }
+                match reader.read_to(entry, &mut discard) {
+                    Ok(()) => {}
+                    Err(Error::DamagedContent { .. } | Error::Format(_)) => {
+                        damaged.lock().ignore_poison().push(position);
+                    }
+                    Err(error) => {
+                        failure.lock().ignore_poison().get_or_insert(error);
+                        next.store(entries.len(), Ordering::Relaxed);
+                    }
+                }
+            }
+        });
+        self.cancel.check()?;
+        if let Some(error) = failure.into_inner().ignore_poison() {
+            return Err(error);
+        }
+        let mut damaged = damaged.into_inner().ignore_poison();
+        damaged.sort_unstable();
+        Ok(damaged.into_iter().map(|index| entries[index]).collect())
     }
 
     /// Decompresses the selected entries and checks them without writing anything.
@@ -338,6 +405,21 @@ impl<'h> Extractor<'h> {
         shared.queue.into_result()?;
         plan.refuse_unfinished(&selection.files)?;
         Ok(shared.summary.into_inner().ignore_poison())
+    }
+}
+
+struct Discard<'c>(&'c CancelToken);
+
+impl io::Write for Discard<'_> {
+    fn write(&mut self, content: &[u8]) -> io::Result<usize> {
+        if self.0.is_cancelled() {
+            return Err(io::Error::other("cancelled"));
+        }
+        Ok(content.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
     }
 }
 

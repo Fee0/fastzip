@@ -1246,3 +1246,65 @@ fn names_made_equal_by_windows_rules_are_all_kept() {
     assert_eq!(extracted["a_"], b"1");
     assert_eq!(extracted["a_ (2)"], b"2");
 }
+
+#[test]
+fn every_damaged_file_is_found() {
+    let files = named_files([
+        ("a", b"first".to_vec()),
+        ("b", b"second".to_vec()),
+        ("c", b"third".to_vec()),
+        ("large", random_bytes(3 * MIB)),
+    ]);
+    let mut bytes = packed_by_us(&files, Level::STORE);
+    for content in [
+        b"first".as_slice(),
+        b"third",
+        &files["large"][2 * MIB..][..64],
+    ] {
+        let position = bytes.windows(content.len()).position(|w| w == content);
+        bytes[position.unwrap()] ^= 1;
+    }
+    let archive = Archive::from_bytes(bytes).unwrap();
+    let damaged = Extractor::new().damaged_entries(&archive).unwrap();
+    let names: Vec<_> = damaged.iter().map(|entry| entry.name()).collect();
+    assert_eq!(names, ["a", "c", "large"]);
+
+    let undamaged = Extractor::new().only(["b"]).damaged_entries(&archive);
+    assert!(undamaged.unwrap().is_empty());
+}
+
+#[test]
+fn a_cancelled_search_for_damage_is_not_reported_as_damage() {
+    let bytes = packed_by_us(&varied_files(), Level::FASTEST);
+    let archive = Archive::from_bytes(bytes).unwrap();
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let outcome = Extractor::new()
+        .cancel_with(&cancel)
+        .damaged_entries(&archive);
+    assert!(matches!(outcome, Err(Error::Cancelled)));
+}
+
+#[test]
+fn selecting_a_name_that_is_not_in_the_archive_fails() {
+    let bytes = packed_by_us(&varied_files(), Level::STORE);
+    let archive = Archive::from_bytes(bytes).unwrap();
+    let selected = Extractor::new()
+        .only(["deep/er", "text"])
+        .selected(&archive);
+    assert_eq!(selected.unwrap().len(), 2);
+    let missing = Extractor::new().only(["text", "deep/e"]).selected(&archive);
+    assert!(matches!(missing, Err(Error::NoSuchEntry(name)) if name == "deep/e"));
+}
+
+#[test]
+fn a_file_in_the_place_of_a_folder_is_named() {
+    let folder = TempDir::new().unwrap();
+    let file = folder.path().join("file");
+    fs::write(&file, "mine").unwrap();
+    let archive = Archive::from_bytes(packed_by_us(&varied_files(), Level::STORE)).unwrap();
+    for root in [file.clone(), file.join("below")] {
+        let outcome = Extractor::new().extract(&archive, root);
+        assert!(matches!(outcome, Err(Error::NotAFolder(path)) if path == file));
+    }
+}

@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use tempfile::NamedTempFile;
 
+use crate::{Error, Result};
+
 pub(crate) trait PositionalFile {
     fn read_some_at(&self, buffer: &mut [u8], offset: u64) -> io::Result<usize>;
     fn write_some_at(&self, bytes: &[u8], offset: u64) -> io::Result<usize>;
@@ -87,14 +89,37 @@ pub(crate) fn renamable(path: &Path) -> io::Result<PathBuf> {
     Ok(without_length_limit.into())
 }
 
+pub(crate) fn refuse_missing_folder(folder: &Path) -> Result<()> {
+    refuse_file_as_folder(folder)?;
+    if folder.exists() {
+        Ok(())
+    } else {
+        Err(Error::NoSuchFolder(folder.to_path_buf()))
+    }
+}
+
+pub(crate) fn refuse_file_as_folder(folder: &Path) -> Result<()> {
+    let nearest_existing = folder
+        .ancestors()
+        .find_map(|ancestor| Some((ancestor, ancestor.metadata().ok()?)));
+    match nearest_existing {
+        Some((path, metadata)) if !metadata.is_dir() => Err(Error::NotAFolder(path.to_path_buf())),
+        _ => Ok(()),
+    }
+}
+
+pub(crate) fn folder_of(path: &Path) -> &Path {
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    }
+}
+
 pub(crate) fn temporary_file_beside(
     path: &Path,
     unix_permissions: u32,
 ) -> io::Result<NamedTempFile> {
-    let folder = match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent,
-        _ => Path::new("."),
-    };
+    let folder = folder_of(path);
     let builder = temporary_name();
     #[cfg(unix)]
     let builder = {
@@ -106,7 +131,17 @@ pub(crate) fn temporary_file_beside(
     };
     #[cfg(not(unix))]
     let _ = unix_permissions;
-    builder.tempfile_in(renamable(folder)?)
+    builder
+        .tempfile_in(renamable(folder)?)
+        .map_err(without_temporary_path)
+}
+
+fn without_temporary_path(error: io::Error) -> io::Error {
+    const SEPARATOR_BEFORE_PATH: &str = " at path ";
+    match error.to_string().split_once(SEPARATOR_BEFORE_PATH) {
+        Some((reason, _)) => io::Error::new(error.kind(), reason),
+        None => error,
+    }
 }
 
 #[cfg(unix)]

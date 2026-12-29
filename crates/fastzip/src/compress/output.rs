@@ -8,7 +8,9 @@ use tempfile::NamedTempFile;
 use super::layout::PlacedBytes;
 use crate::error::{Action, IoContext};
 use crate::format::SizesPlacement;
-use crate::storage::{PositionalFile, renamable, temporary_file_beside};
+use crate::storage::{
+    PositionalFile, folder_of, refuse_missing_folder, renamable, temporary_file_beside,
+};
 use crate::sync::IgnorePoison;
 use crate::{Error, ExistingFiles, Result};
 
@@ -62,6 +64,7 @@ pub(super) struct PendingArchive {
 
 impl PendingArchive {
     pub(super) fn beside(destination: &Path) -> Result<Self> {
+        refuse_missing_folder(folder_of(destination))?;
         Ok(Self {
             file: temporary_file_beside(destination, ARCHIVE_PERMISSIONS)
                 .during(Action::Create, destination)?,

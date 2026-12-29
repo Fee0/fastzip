@@ -1,7 +1,8 @@
 use std::fmt;
+use std::path::Path;
 use std::process::ExitCode;
 
-use fastzip::Error;
+use fastzip::{Archive, Error};
 
 pub const CANCELLED_EXIT_CODE: u8 = 5;
 
@@ -21,20 +22,63 @@ pub enum FailureKind {
 pub struct Failure {
     pub kind: FailureKind,
     message: String,
+    pub tip: Option<String>,
 }
 
 impl Failure {
-    pub fn usage(message: impl Into<String>) -> Self {
+    pub fn new(kind: FailureKind, message: impl Into<String>) -> Self {
         Self {
-            kind: FailureKind::Usage,
+            kind,
             message: message.into(),
+            tip: None,
         }
     }
 
+    pub fn usage(message: impl Into<String>) -> Self {
+        Self::new(FailureKind::Usage, message)
+    }
+
     pub fn output(error: &std::io::Error) -> Self {
+        Self::new(
+            FailureKind::Failure,
+            format!("cannot write to the standard output: {error}"),
+        )
+    }
+
+    pub fn with_tip(mut self, tip: impl Into<String>) -> Self {
+        self.tip = Some(tip.into());
+        self
+    }
+
+    pub fn while_opening(path: &Path, error: Error) -> Self {
+        Self::about_archive(path, error, None)
+    }
+
+    pub fn in_archive(path: &Path, archive: &Archive<'_>, error: Error) -> Self {
+        Self::about_archive(path, error, Some(archive))
+    }
+
+    fn about_archive(path: &Path, error: Error, archive: Option<&Archive<'_>>) -> Self {
+        let message = match &error {
+            Error::DamagedContent { name, bytes }
+                if archive
+                    .and_then(|archive| archive.entry(name))
+                    .is_some_and(|entry| *bytes == (0..entry.size())) =>
+            {
+                format!("'{name}' is damaged")
+            }
+            Error::DamagedContent { .. }
+            | Error::Encrypted(_)
+            | Error::Format(_)
+            | Error::LimitExceeded { .. }
+            | Error::NoSuchEntry(_)
+            | Error::UnsafePath(_)
+            | Error::UnsupportedMethod { .. } => error.to_string(),
+            _ => return error.into(),
+        };
         Self {
-            kind: FailureKind::Failure,
-            message: format!("cannot write to the standard output: {error}"),
+            message: format!("{}: {message}", path.display()),
+            ..error.into()
         }
     }
 
@@ -69,9 +113,12 @@ impl From<Error> for Failure {
             Error::Cancelled => FailureKind::Cancelled,
             _ => FailureKind::Failure,
         };
-        Self {
-            kind,
-            message: error.to_string(),
+        let failure = Self::new(kind, error.to_string());
+        match error {
+            Error::AlreadyExists(_) => {
+                failure.with_tip("use --overwrite to replace it or --skip-existing to keep it")
+            }
+            _ => failure,
         }
     }
 }

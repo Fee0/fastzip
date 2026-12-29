@@ -19,12 +19,15 @@ doc = false
 workspace = true
 
 [dependencies]
+anstream.workspace = true
 clap.workspace = true
 ctrlc.workspace = true
 fastzip.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+terminal_size.workspace = true
+unicode-width.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 nix.workspace = true

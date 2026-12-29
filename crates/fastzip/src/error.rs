@@ -3,6 +3,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use crate::Method;
+use crate::text::shown;
 
 /// The result of every fallible function in this library.
 pub type Result<T, E = Error> = std::result::Result<T, E>;
@@ -11,7 +12,7 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
-    #[error("cannot {action} '{}': {source}", path.display())]
+    #[error("cannot {action} '{}': {source}", shown(path))]
     Io {
         action: Action,
         path: PathBuf,
@@ -19,9 +20,13 @@ pub enum Error {
     },
     #[error("cannot write the output: {0}")]
     Output(#[source] io::Error),
-    #[error("'{}' already exists", .0.display())]
+    #[error("'{}' already exists", shown(.0))]
     AlreadyExists(PathBuf),
-    #[error("'{}' became shorter while it was being compressed", .0.display())]
+    #[error("the folder '{}' does not exist", shown(.0))]
+    NoSuchFolder(PathBuf),
+    #[error("'{}' is a file, not a folder", shown(.0))]
+    NotAFolder(PathBuf),
+    #[error("'{}' became shorter while it was being compressed", shown(.0))]
     ChangedWhileReading(PathBuf),
     #[error("cannot use '{0}' as a name in the archive")]
     UnsupportedName(String),
@@ -39,7 +44,7 @@ pub enum Error {
     DoesNotFitInMemory(String),
     #[error("'{0}' is encrypted, which is not supported")]
     Encrypted(String),
-    #[error("'{name}' uses unsupported compression ({method:?})")]
+    #[error("'{name}' uses an unsupported compression method: {method}")]
     UnsupportedMethod { name: String, method: Method },
     #[error("there is no '{0}' in the archive")]
     NoSuchEntry(String),

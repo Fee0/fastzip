@@ -256,3 +256,177 @@ fn output_that_cannot_be_written_is_a_visible_failure() {
         assert!(!output.stderr.is_empty(), "{arguments:?}");
     }
 }
+
+fn error_text(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+fn archive_with_two_damaged_files(path: &Path) {
+    for (name, content) in [("a", "first"), ("b", "second"), ("c", "third")] {
+        fs::write(path.join(name), content).unwrap();
+    }
+    succeed(path, &["c", "a", "b", "c", "-o", "damaged.zip", "-l", "0"]);
+    let archive = path.join("damaged.zip");
+    let mut bytes = fs::read(&archive).unwrap();
+    for content in [b"first", b"third"] {
+        let position = bytes.windows(5).position(|w| w == content).unwrap();
+        bytes[position] ^= 1;
+    }
+    fs::write(&archive, bytes).unwrap();
+}
+
+#[test]
+fn a_single_file_returns_to_where_it_came_from() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path();
+    fs::write(path.join("notes.txt"), "content").unwrap();
+    succeed(path, &["c", "notes.txt"]);
+    fs::remove_file(path.join("notes.txt")).unwrap();
+    let summary = succeed(path, &["x", "notes.txt.zip"]);
+    assert_eq!(fs::read(path.join("notes.txt")).unwrap(), b"content");
+    assert!(
+        summary.starts_with("1 file extracted, 7 B in "),
+        "{summary}"
+    );
+}
+
+#[test]
+fn single_files_and_folders_can_be_chosen_by_name() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    succeed(path, &["c", "photos"]);
+    succeed(path, &["x", "photos.zip", "photos/2026/", "-d", "some"]);
+    assert!(path.join("some/photos/2026/b.log").exists());
+    assert!(!path.join("some/photos/a.txt").exists());
+
+    let listing = succeed(path, &["l", "photos.zip", "photos/a.txt"]);
+    assert!(listing.contains("photos/a.txt") && !listing.contains("b.log"));
+    let checked = succeed(path, &["t", "photos.zip", "--exclude", "*.log"]);
+    assert!(checked.contains("OK, 1 file tested"), "{checked}");
+}
+
+#[test]
+fn choosing_nothing_is_a_failure_that_writes_nothing() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    succeed(path, &["c", "photos"]);
+    for arguments in [
+        ["x", "photos.zip", "missing.txt"].as_slice(),
+        &["x", "photos.zip", "photos/a.txt", "photos/missing"],
+        &["x", "photos.zip", "--include", "*.typo"],
+        &["t", "photos.zip", "--include", "*.typo"],
+        &["l", "photos.zip", "missing.txt"],
+    ] {
+        let output = fastzip(path, arguments);
+        assert_eq!(exit_code(&output), 1, "{arguments:?}");
+        assert!(output.stdout.is_empty(), "{arguments:?}");
+        assert!(error_text(&output).contains("photos.zip: "));
+    }
+    assert!(!path.join("photos/photos").exists());
+    let output = fastzip(path, &["x", "photos.zip", "*.txt"]);
+    assert!(error_text(&output).contains("--include"));
+
+    fs::create_dir(path.join("nothing")).unwrap();
+    succeed(path, &["c", "nothing"]);
+    succeed(path, &["x", "nothing.zip", "-d", "empty"]);
+}
+
+#[test]
+fn an_existing_file_stops_the_extraction_before_anything_is_written() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    succeed(path, &["c", "photos"]);
+    fs::remove_file(path.join("photos/a.txt")).unwrap();
+    let output = fastzip(path, &["x", "photos.zip"]);
+    assert_eq!(exit_code(&output), 1);
+    assert!(!path.join("photos/a.txt").exists());
+    let message = error_text(&output);
+    assert!(message.contains("--overwrite") && message.contains("--skip-existing"));
+    assert!(!message.contains("'."), "{message}");
+}
+
+#[test]
+fn testing_names_every_damaged_file() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path();
+    archive_with_two_damaged_files(path);
+    let output = fastzip(path, &["t", "damaged.zip"]);
+    assert_eq!(exit_code(&output), 4);
+    let expected = [
+        "error: damaged.zip: 'a' is damaged",
+        "error: damaged.zip: 'c' is damaged",
+        "error: damaged.zip: 2 of 3 files are damaged",
+    ];
+    assert_eq!(error_text(&output).lines().collect::<Vec<_>>(), expected);
+
+    let lines = json_lines(&fastzip(path, &["t", "damaged.zip", "--json"]));
+    let damaged: Vec<_> = lines
+        .iter()
+        .filter(|line| line["type"] == "damaged")
+        .map(|line| line["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(damaged, ["a", "c"]);
+}
+
+#[test]
+fn json_describes_entries_and_sizes() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    succeed(path, &["c", "photos"]);
+    let archive_len = fs::metadata(path.join("photos.zip")).unwrap().len();
+    let lines = json_lines(&fastzip(path, &["l", "photos.zip", "--json"]));
+    let entry = |name: &str| lines.iter().find(|line| line["name"] == name).unwrap();
+    assert_eq!(entry("photos/")["kind"], "directory");
+    assert_eq!(entry("photos/a.txt")["kind"], "file");
+    assert_eq!(entry("photos/a.txt")["method"], 8);
+    let done = lines.last().unwrap();
+    assert_eq!(done["archiveBytes"], archive_len);
+    assert!(done["compressedBytes"].as_u64().unwrap() < archive_len);
+    let tested = json_lines(&fastzip(path, &["t", "photos.zip", "--json"]));
+    assert_eq!(tested.last().unwrap()["archiveBytes"], archive_len);
+}
+
+#[test]
+fn json_usage_errors_are_one_sentence() {
+    let folder = folder_with_photos();
+    let output = fastzip(folder.path(), &["c", "--json"]);
+    let line = json_lines(&output).pop().unwrap();
+    assert_eq!(
+        line["message"],
+        "the following required arguments were not provided: <INPUTS>..."
+    );
+}
+
+#[test]
+fn quiet_hides_the_summary_but_not_the_list_or_errors() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    assert_eq!(succeed(path, &["c", "photos", "-q"]), "");
+    assert_eq!(succeed(path, &["-q", "t", "photos.zip"]), "");
+    assert!(succeed(path, &["l", "photos.zip", "-q"]).contains("photos/a.txt"));
+    let output = fastzip(path, &["c", "photos", "-q"]);
+    assert!(!output.stderr.is_empty());
+}
+
+#[test]
+fn a_forgotten_command_is_suggested() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    succeed(path, &["c", "photos"]);
+    for (argument, command) in [("photos.zip", "extract"), ("photos", "compress")] {
+        let output = fastzip(path, &[argument]);
+        assert_eq!(exit_code(&output), 2);
+        let suggestion = format!("fastzip {command} \"{argument}\"");
+        assert!(error_text(&output).contains(&suggestion));
+    }
+}
+
+#[test]
+fn piped_output_has_no_styles() {
+    let folder = folder_with_photos();
+    let path = folder.path();
+    succeed(path, &["c", "photos"]);
+    assert!(!succeed(path, &["l", "photos.zip"]).contains('\u{1b}'));
+    let output = fastzip(path, &["t", "missing.zip"]);
+    assert!(!error_text(&output).contains('\u{1b}'));
+}

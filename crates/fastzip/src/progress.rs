@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
+use crate::text::shown;
 use crate::{Error, Result};
 
 /// A progress update.
@@ -34,13 +35,13 @@ impl std::fmt::Display for Warning {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::SkippedArchiveItself(path) => {
-                write!(f, "skipped '{}': it is the archive itself", path.display())
+                write!(f, "skipped '{}': it is the archive itself", shown(path))
             }
             Self::SkippedSpecialFile(path) => {
-                write!(f, "skipped '{}': not a regular file", path.display())
+                write!(f, "skipped '{}': not a regular file", shown(path))
             }
             Self::Renamed { name, path } => {
-                write!(f, "'{name}' is stored as '{}'", path.display())
+                write!(f, "'{name}' is stored as '{}'", shown(path))
             }
             Self::SkippedUnsafeSymlink { name, target } => write!(
                 f,
@@ -49,12 +50,12 @@ impl std::fmt::Display for Warning {
             Self::SymlinkLeavesArchive(path) => write!(
                 f,
                 "the symlink '{}' points to something outside the archive, so extracting will skip it",
-                path.display()
+                shown(path)
             ),
             Self::SymlinkNotCreated(path) => write!(
                 f,
                 "skipped '{}': this system did not allow creating the symlink",
-                path.display()
+                shown(path)
             ),
         }
     }

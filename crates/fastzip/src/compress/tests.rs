@@ -412,3 +412,34 @@ fn all_blocks_of_a_large_file_share_one_opened_file() {
     assert_eq!(opened.get(), 1);
     assert!(std::sync::Arc::ptr_eq(&files[0], &files[2]));
 }
+
+#[test]
+fn an_archive_in_a_missing_folder_names_that_folder() {
+    let folder = TempDir::new().unwrap();
+    let input = folder.path().join("input");
+    fs::write(&input, "content").unwrap();
+    let missing = folder.path().join("missing");
+    let outcome = Compressor::new().compress([&input], missing.join("a.zip"));
+    assert!(matches!(outcome, Err(Error::NoSuchFolder(path)) if path == missing));
+    let outcome = Compressor::new().compress([&input], input.join("a.zip"));
+    assert!(matches!(outcome, Err(Error::NotAFolder(path)) if path == input));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_refuses_new_files_is_reported_without_the_temporary_name() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = TempDir::new().unwrap();
+    let locked = folder.path().join("locked");
+    fs::create_dir(&locked).unwrap();
+    fs::set_permissions(&locked, PermissionsExt::from_mode(0o555)).unwrap();
+    let is_root = fs::write(locked.join("probe"), "").is_ok();
+    let outcome =
+        Compressor::new().compress([Input::memory("a", b"a".as_slice())], locked.join("a.zip"));
+    if !is_root {
+        let message = outcome.unwrap_err().to_string();
+        assert!(message.contains("a.zip"), "{message}");
+        assert!(!message.contains(".fastzip-"), "{message}");
+    }
+}

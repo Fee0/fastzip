@@ -9,15 +9,20 @@ pub(crate) struct NameFilter {
 
 impl NameFilter {
     pub(crate) fn only(&mut self, names: impl IntoIterator<Item = String>) {
-        self.only = Some(names.into_iter().collect());
+        let without_trailing_slash = |name: String| name.trim_end_matches('/').to_owned();
+        self.only = Some(names.into_iter().map(without_trailing_slash).collect());
     }
 
     pub(crate) fn include(&mut self, pattern: impl Into<String>) {
-        self.include.push(with_forward_slashes(pattern.into()));
+        self.include.push(normalized(pattern.into()));
     }
 
     pub(crate) fn exclude(&mut self, pattern: impl Into<String>) {
-        self.exclude.push(with_forward_slashes(pattern.into()));
+        self.exclude.push(normalized(pattern.into()));
+    }
+
+    pub(crate) fn selected_names(&self) -> impl Iterator<Item = &str> {
+        self.only.iter().flatten().map(String::as_str)
     }
 
     pub(crate) fn admits(&self, name: &str) -> bool {
@@ -38,18 +43,23 @@ impl NameFilter {
     }
 }
 
-fn with_forward_slashes(pattern: String) -> String {
-    if cfg!(windows) {
+fn normalized(pattern: String) -> String {
+    let pattern = if cfg!(windows) {
         pattern.replace('\\', "/")
     } else {
         pattern
-    }
+    };
+    without_current_folder(&pattern).to_owned()
+}
+
+fn without_current_folder(name: &str) -> &str {
+    name.trim_start_matches("./")
 }
 
 fn matches_any(patterns: &[String], name: &str) -> bool {
+    let name = without_current_folder(name).trim_end_matches('/');
     patterns.iter().any(|pattern| {
         let pattern = pattern.trim_end_matches('/');
-        let name = name.trim_end_matches('/');
         name_and_parent_folders(name).any(|candidate| {
             if pattern.contains('/') {
                 matches(pattern.as_bytes(), candidate.as_bytes())
@@ -60,7 +70,7 @@ fn matches_any(patterns: &[String], name: &str) -> bool {
     })
 }
 
-fn name_and_parent_folders(name: &str) -> impl Iterator<Item = &str> {
+pub(crate) fn name_and_parent_folders(name: &str) -> impl Iterator<Item = &str> {
     std::iter::successors(Some(name), |name| {
         name.rsplit_once('/').map(|(parent, _)| parent)
     })
@@ -183,12 +193,25 @@ mod tests {
     #[test]
     fn selected_names_match_exactly_with_their_content() {
         let mut filter = NameFilter::default();
-        filter.only(["readme.txt".to_owned(), "src/[a]*".to_owned()]);
+        filter.only(["readme.txt".to_owned(), "src/[a]*/".to_owned()]);
         for selected in ["readme.txt", "src/[a]*", "src/[a]*/", "src/[a]*/x/y"] {
             assert!(filter.admits(selected), "{selected}");
         }
         for other in ["src/readme.txt", "src/[a]b", "src", "readme.txt.bak"] {
             assert!(!filter.admits(other), "{other}");
+        }
+    }
+
+    #[test]
+    fn a_leading_current_folder_changes_nothing() {
+        let mut filter = NameFilter::default();
+        filter.include("./photos/*.jpg");
+        filter.exclude("./photos/secret.jpg");
+        for name in ["photos/a.jpg", "./photos/a.jpg"] {
+            assert!(filter.admits(name), "{name}");
+        }
+        for name in ["photos/secret.jpg", "./photos/secret.jpg"] {
+            assert!(!filter.admits(name), "{name}");
         }
     }
 
