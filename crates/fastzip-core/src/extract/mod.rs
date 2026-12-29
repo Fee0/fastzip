@@ -1,4 +1,5 @@
 mod chain;
+mod clash;
 mod path;
 mod plan;
 mod split_worker;
@@ -9,9 +10,10 @@ mod tests;
 mod worker;
 mod write_order;
 
+use std::collections::HashMap;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -24,6 +26,7 @@ use crate::progress::{EventHandler, Progress};
 use crate::resume::PieceStarts;
 use crate::{CancelToken, Error, Event, ExistingFiles, Threads, Timestamps, Warning};
 use chain::SplitStream;
+pub(crate) use path::is_usable_file_name;
 use plan::{Plan, SelectedFile, Selection, WorkUnit};
 use splitting::StreamSplitting;
 use target::{LargeOutput, Target};
@@ -98,6 +101,11 @@ impl<'h> Extractor<'h> {
         self
     }
 
+    pub fn only<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        self.filter.only(names.into_iter().map(Into::into));
+        self
+    }
+
     pub fn include(mut self, pattern: impl Into<String>) -> Self {
         self.filter.include(pattern);
         self
@@ -141,7 +149,8 @@ impl<'h> Extractor<'h> {
     ) -> Result<ExtractSummary, Error> {
         let root = folder.as_ref();
         let started = Instant::now();
-        let selection = self.select(archive)?;
+        let mut selection = self.select(archive)?;
+        selection.number_clashing_files()?;
         let folders = selection.folders()?;
         fs::create_dir_all(root).during(Action::Create, root)?;
 
@@ -160,6 +169,39 @@ impl<'h> Extractor<'h> {
         summary.directories = folders.len() as u64;
         summary.elapsed = started.elapsed();
         Ok(summary)
+    }
+
+    pub fn first_existing(
+        &self,
+        archive: &Archive<'_>,
+        folder: impl AsRef<Path>,
+    ) -> Result<Option<PathBuf>, Error> {
+        let root = folder.as_ref();
+        if !root.exists() {
+            return Ok(None);
+        }
+        let mut selection = self.select(archive)?;
+        selection.number_clashing_files()?;
+        let mut folder_exists = HashMap::new();
+        for file in selection.files.iter().chain(&selection.symlinks) {
+            if self.cancel.is_cancelled() {
+                return Err(Error::Cancelled);
+            }
+            let path = file.path.inside(root);
+            let folder = path.parent().unwrap_or(root);
+            let is_in_existing_folder = match folder_exists.get(folder) {
+                Some(&exists) => exists,
+                None => {
+                    let exists = folder.exists();
+                    folder_exists.insert(folder.to_path_buf(), exists);
+                    exists
+                }
+            };
+            if is_in_existing_folder && path.symlink_metadata().is_ok() {
+                return Ok(Some(path));
+            }
+        }
+        Ok(None)
     }
 
     pub fn verify(&self, archive: &Archive<'_>) -> Result<ExtractSummary, Error> {

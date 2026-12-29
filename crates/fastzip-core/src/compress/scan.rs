@@ -7,7 +7,7 @@ use super::Input;
 use crate::error::{Action, IoContext};
 use crate::filter::NameFilter;
 use crate::format::{EntryDescription, EntryKind, EntryName, Timestamp, UncompressedLen};
-use crate::{Error, Warning};
+use crate::{CancelToken, Error, Warning};
 
 const DEFAULT_FILE_PERMISSIONS: u32 = 0o644;
 #[cfg(not(unix))]
@@ -30,6 +30,7 @@ pub(super) struct Scan<'a> {
     pub(super) warnings: Vec<Warning>,
     archive: Option<PathBuf>,
     filter: NameFilter,
+    cancel: CancelToken,
 }
 
 impl<'a> Scan<'a> {
@@ -37,17 +38,27 @@ impl<'a> Scan<'a> {
         inputs: impl IntoIterator<Item = Input<'a>>,
         archive: Option<&Path>,
         filter: &NameFilter,
+        cancel: &CancelToken,
     ) -> Result<Self, Error> {
         let mut scan = Self {
             archive: archive.and_then(|path| fs::canonicalize(path).ok()),
             filter: filter.clone(),
+            cancel: cancel.clone(),
             ..Self::default()
         };
         for input in inputs {
+            scan.stop_if_cancelled()?;
             scan.add_input(input)?;
         }
         scan.refuse_duplicate_names()?;
         Ok(scan)
+    }
+
+    fn stop_if_cancelled(&self) -> Result<(), Error> {
+        if self.cancel.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        Ok(())
     }
 
     pub(super) fn total_bytes(&self) -> u64 {
@@ -106,11 +117,14 @@ impl<'a> Scan<'a> {
         folder: &Path,
         folder_name: Option<&EntryName>,
     ) -> Result<(), Error> {
-        let mut children = fs::read_dir(folder)
-            .and_then(|entries| entries.collect::<Result<Vec<DirEntry>, _>>())
-            .during(Action::List, folder)?;
+        let mut children = Vec::new();
+        for child in fs::read_dir(folder).during(Action::List, folder)? {
+            self.stop_if_cancelled()?;
+            children.push(child.during(Action::List, folder)?);
+        }
         children.sort_by_cached_key(DirEntry::file_name);
         for child in children {
+            self.stop_if_cancelled()?;
             let path = child.path();
             let file_name = child.file_name();
             let file_name = file_name

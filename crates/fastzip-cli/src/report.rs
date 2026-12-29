@@ -3,11 +3,10 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Local, SecondsFormat};
-use fastzip_core::{Entry, Event};
+use fastzip_core::{Entry, Event, bytes_per_second, format_speed, without_control_characters};
 use serde::Serialize;
 
 use crate::failure::{Failure, FailureKind};
-use crate::text::{format_size, without_control_characters};
 
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 const LONGEST_SHOWN_ENTRY: usize = 40;
@@ -170,18 +169,17 @@ impl Reporter {
         state.last_shown = Some(Instant::now());
         state.is_line_visible = self.shows_progress_line;
         let total_bytes = state.total_bytes;
-        let seconds = state.started.elapsed().as_secs_f64();
-        let bytes_per_second = (bytes as f64 / seconds.max(f64::EPSILON)) as u64;
+        let elapsed = state.started.elapsed();
         if self.format == OutputFormat::Text {
             let percent = (bytes * 100).checked_div(total_bytes).unwrap_or(100);
             let name: String = without_control_characters(entry)
                 .chars()
                 .take(LONGEST_SHOWN_ENTRY)
                 .collect();
-            let speed = format_size(bytes_per_second);
+            let speed = format_speed(bytes, elapsed);
             let _ = write!(
                 io::stderr().lock(),
-                "{CLEAR_LINE}{percent:3} %  {speed}/s  {name}"
+                "{CLEAR_LINE}{percent:3} %  {speed}  {name}"
             );
             return;
         }
@@ -190,7 +188,7 @@ impl Reporter {
             bytes,
             total_bytes,
             entry,
-            bytes_per_second,
+            bytes_per_second: bytes_per_second(bytes, elapsed),
         });
     }
 

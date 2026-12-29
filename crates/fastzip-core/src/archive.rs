@@ -12,6 +12,7 @@ use crate::codec::{
     BlockDecompressor, BlockPosition, CorruptData, DefaultDecompressor, StreamRest,
 };
 use crate::error::{Action, IoContext};
+use crate::filter::last_component;
 use crate::format::{
     ArchiveOffset, CheckedEntry, DirectoryLocation, INDEX_FOOTER_LEN, LOCAL_HEADER_FIXED_LEN,
     LONGEST_ARCHIVE_END, VerifiedIndex, check_entries, content_start_in_local_entry,
@@ -87,6 +88,10 @@ pub struct Entry(CheckedEntry);
 impl Entry {
     pub fn name(&self) -> &str {
         self.0.name()
+    }
+
+    pub fn file_name(&self) -> &str {
+        last_component(self.name().trim_end_matches('/'))
     }
 
     pub fn kind(&self) -> EntryKind {

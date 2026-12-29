@@ -729,3 +729,131 @@ fn only_a_single_very_large_file_is_written_in_order() {
         assert_eq!(in_order, name.filter(|_| cfg!(windows)));
     }
 }
+
+#[test]
+fn only_the_selected_entries_are_extracted() {
+    let files: Files = ["readme.txt", "src/readme.txt", "docs/a/one", "docs/two"]
+        .map(|name| (name.to_owned(), name.as_bytes().to_vec()))
+        .into();
+    let archive = Archive::from_bytes(packed_by_us(&files, Level::default())).unwrap();
+    let folder = TempDir::new().unwrap();
+    Extractor::new()
+        .only(["readme.txt", "docs/a"])
+        .extract(&archive, folder.path())
+        .unwrap();
+    let extracted = read_folder(folder.path());
+    assert!(extracted.keys().eq(["docs/a/one", "readme.txt"]));
+}
+
+#[test]
+fn an_existing_file_is_found_before_anything_is_written() {
+    let files: Files = ["a/one", "a/two", "b/three"]
+        .map(|name| (name.to_owned(), Vec::new()))
+        .into();
+    let archive = Archive::from_bytes(packed_by_us(&files, Level::default())).unwrap();
+    let folder = TempDir::new().unwrap();
+    let extractor = Extractor::new();
+    let first_existing = || extractor.first_existing(&archive, folder.path()).unwrap();
+    assert_eq!(first_existing(), None);
+    let existing = folder.path().join("b").join("three");
+    fs::create_dir(folder.path().join("b")).unwrap();
+    assert_eq!(first_existing(), None);
+    fs::write(&existing, "mine").unwrap();
+    assert_eq!(first_existing(), Some(existing.clone()));
+    let unrelated = Extractor::new().only(["a"]);
+    let found = unrelated.first_existing(&archive, folder.path()).unwrap();
+    assert_eq!(found, None);
+    assert_eq!(fs::read(&existing).unwrap(), b"mine");
+}
+
+fn archive_renaming(files: &[(&str, &str)], old: &str, new: &str) -> Archive<'static> {
+    assert_eq!(old.len(), new.len());
+    let files = files
+        .iter()
+        .map(|&(name, content)| (name.to_owned(), content.into()))
+        .collect();
+    let mut bytes = packed_by_the_zip_crate(&files);
+    for start in 0..bytes.len() - old.len() {
+        if bytes[start..].starts_with(old.as_bytes()) {
+            bytes[start..start + old.len()].copy_from_slice(new.as_bytes());
+        }
+    }
+    Archive::from_bytes(bytes).unwrap()
+}
+
+fn extract_into_new_folder(archive: &Archive<'_>) -> (ExtractSummary, Files) {
+    let folder = TempDir::new().unwrap();
+    let summary = Extractor::new().extract(archive, folder.path()).unwrap();
+    (summary, read_folder(folder.path()))
+}
+
+#[test]
+fn files_with_the_same_name_are_all_kept() {
+    let files = [
+        ("in/one.txt", "1"),
+        ("in/two (2).txt", "2"),
+        ("in/two.txt", "3"),
+    ];
+    let archive = archive_renaming(&files, "in/one.txt", "in/two.txt");
+    let (summary, extracted) = extract_into_new_folder(&archive);
+    assert_eq!(summary.files, 3);
+    assert_eq!(summary.warnings.len(), 1);
+    assert_eq!(extracted["in/two.txt"], b"1");
+    assert_eq!(extracted["in/two (2).txt"], b"2");
+    assert_eq!(extracted["in/two (3).txt"], b"3");
+}
+
+#[test]
+fn a_file_named_like_a_folder_is_kept_beside_it() {
+    let files = [("abc", "file"), ("xyz/inside", "content")];
+    let archive = archive_renaming(&files, "abc", "xyz");
+    let (summary, extracted) = extract_into_new_folder(&archive);
+    assert_eq!(summary.warnings.len(), 1);
+    assert_eq!(extracted["xyz (2)"], b"file");
+    assert_eq!(extracted["xyz/inside"], b"content");
+}
+
+#[test]
+fn renamed_files_are_found_when_they_already_exist() {
+    let archive = archive_renaming(&[("abc", "1"), ("xyz", "2")], "abc", "xyz");
+    let folder = TempDir::new().unwrap();
+    let extractor = Extractor::new();
+    assert_eq!(
+        extractor.first_existing(&archive, folder.path()).unwrap(),
+        None
+    );
+    fs::write(folder.path().join("xyz (2)"), "mine").unwrap();
+    assert_eq!(
+        extractor.first_existing(&archive, folder.path()).unwrap(),
+        Some(folder.path().join("xyz (2)"))
+    );
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+#[test]
+fn names_that_differ_only_in_case_are_all_kept() {
+    let files = Files::from([
+        ("README".to_owned(), b"1".to_vec()),
+        ("readme".to_owned(), b"2".to_vec()),
+        ("Doc".to_owned(), b"3".to_vec()),
+        ("doc/x".to_owned(), b"4".to_vec()),
+    ]);
+    let archive = Archive::from_bytes(packed_by_us(&files, Level::default())).unwrap();
+    let (summary, extracted) = extract_into_new_folder(&archive);
+    assert_eq!((summary.files, extracted.len()), (4, 4));
+    assert_eq!(extracted["readme (2)"], b"2");
+    assert_eq!(extracted["Doc (2)"], b"3");
+}
+
+#[cfg(windows)]
+#[test]
+fn names_made_equal_by_windows_rules_are_all_kept() {
+    let files = Files::from([
+        ("a?".to_owned(), b"1".to_vec()),
+        ("a_".to_owned(), b"2".to_vec()),
+    ]);
+    let archive = Archive::from_bytes(packed_by_the_zip_crate(&files)).unwrap();
+    let (_, extracted) = extract_into_new_folder(&archive);
+    assert_eq!(extracted["a_"], b"1");
+    assert_eq!(extracted["a_ (2)"], b"2");
+}

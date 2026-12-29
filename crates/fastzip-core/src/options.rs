@@ -21,6 +21,14 @@ impl Level {
         }
     }
 
+    pub fn all() -> impl Iterator<Item = Self> {
+        (0..=HIGHEST_LEVEL).map(Self)
+    }
+
+    pub fn number(self) -> u8 {
+        self.0
+    }
+
     pub(crate) fn effort(self) -> Option<Effort> {
         Effort::new(self.0)
     }

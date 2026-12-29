@@ -239,3 +239,18 @@ fn filters_choose_what_is_packed() {
     let names: Vec<_> = packed.keys().map(String::as_str).collect();
     assert_eq!(names, ["input/keep.txt", "input/keep/a.txt"]);
 }
+
+#[test]
+fn cancelling_stops_while_input_folders_are_still_being_listed() {
+    let folder = tempfile::tempdir().unwrap();
+    fs::write(folder.path().join("file"), "content").unwrap();
+    let cancel = CancelToken::new();
+    cancel.cancel();
+    let has_started = std::sync::atomic::AtomicBool::new(false);
+    let result = Compressor::new()
+        .cancel_with(&cancel)
+        .on_progress(|_| has_started.store(true, std::sync::atomic::Ordering::Relaxed))
+        .compress_to_writer([folder.path().to_path_buf()], Vec::new());
+    assert!(matches!(result, Err(Error::Cancelled)));
+    assert!(!has_started.into_inner());
+}

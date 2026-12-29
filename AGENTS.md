@@ -13,19 +13,22 @@ A parallel ZIP library and command-line tool in pure Rust. Goal: the fastest on 
 - When you touch code that has a comment, make the code clear enough to delete it.
 - `bench/` is exempt from these comment rules.
 
-## Core / CLI split
+## Core / CLI / GUI split
 
 - `crates/fastzip-core` is the library: ZIP format, compression, scheduling and file I/O.
   - It never prints, parses arguments, reads environment variables or exits the process.
   - It returns typed errors, and reports progress and accepts cancellation through its API.
 - `crates/fastzip-cli` is a thin binary: arguments, output, progress display, Ctrl+C and exit codes.
   - It contains no ZIP or compression logic. If another program could use it, it belongs in the core.
-- The CLI depends on the core, never the other way round.
+- `crates/fastzip-gui` is the desktop app: windows, dialogs, settings and the messages between them.
+  - The same rule applies: ZIP logic, naming rules and anything another program could use belong in the core.
+- The CLI and the desktop app depend on the core, never the other way round, and never on each other.
 
 ## Dependencies
 
 - Everything we ship is pure Rust: no C code, including through dependencies.
 - C libraries are allowed only in `bench/`, as references.
+- The one exception is `fastzip-gui` on Linux, where windows need the system's Wayland or X11 libraries. The core and the CLI stay pure Rust everywhere, and so does the app on Windows and macOS.
 
 ## Before every commit
 

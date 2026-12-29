@@ -1,0 +1,38 @@
+[package]
+name = "fastzip-gui"
+description = "Desktop app for fast zip and unzip"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+dirs = "6"
+fastzip-core = { path = "../fastzip-core" }
+iced = { version = "0.15.0-dev", default-features = false, features = [
+    "crisp",
+    "linux-theme-detection",
+    "thread-pool",
+    "vello-cpu",
+    "vello-cpu-multithreading",
+    "wayland",
+    "wayland-decorations",
+    "wayland-dlopen",
+    "web-colors",
+    "x11",
+] }
+icedcn = { git = "https://github.com/airstrike/icedcn", branch = "master", default-features = false, features = [
+    "symbols",
+    "vello-cpu",
+] }
+rfd = "0.17"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+iced_test = "0.15.0-dev"
+tempfile = "3"

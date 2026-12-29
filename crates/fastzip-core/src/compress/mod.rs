@@ -148,6 +148,7 @@ impl<'h> Compressor<'h> {
             inputs.into_iter().map(Into::into),
             Some(archive),
             &self.filter,
+            &self.cancel,
         )?;
         let pending = PendingArchive::beside(archive)?;
         let archive_bytes = self
@@ -175,7 +176,12 @@ impl<'h> Compressor<'h> {
         W: Write + Send,
     {
         let started = Instant::now();
-        let scan = Scan::of(inputs.into_iter().map(Into::into), None, &self.filter)?;
+        let scan = Scan::of(
+            inputs.into_iter().map(Into::into),
+            None,
+            &self.filter,
+            &self.cancel,
+        )?;
         let output = StreamOutput::new(writer);
         let archive_bytes = self.write_archive(&scan, &output)?;
         let mut writer = output.into_inner();
