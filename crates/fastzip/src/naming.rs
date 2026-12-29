@@ -61,7 +61,7 @@ impl ExtractionFolder {
         }
     }
 
-    /// A folder named after the archive inside `parent`.
+    /// A folder named after the archive inside `parent`, or `parent` itself if the archive only holds a file or folder of that name.
     pub fn suggested_by(archive_path: &Path, archive: &Archive<'_>, parent: &Path) -> Option<Self> {
         archive_path.extension()?;
         let name = archive_path.file_stem()?;
