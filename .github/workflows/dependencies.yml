@@ -1,0 +1,42 @@
+name: Dependencies
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deny:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Whole project
+            manifest: Cargo.toml
+            arguments: --locked
+            checks: advisories bans licenses sources
+          - name: Library
+            manifest: crates/fastzip/Cargo.toml
+            arguments: --locked --config deny.library.toml
+            checks: bans
+    steps:
+      - name: Check out (v7.0.1)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Run cargo-deny (v2.1.5)
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa
+        with:
+          manifest-path: ${{ matrix.manifest }}
+          arguments: ${{ matrix.arguments }}
+          command: check
+          command-arguments: ${{ matrix.checks }}

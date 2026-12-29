@@ -1,0 +1,55 @@
+[graph]
+targets = [
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+exclude-dev = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow = [
+    { crate = "adler32furious" },
+    { crate = "autocfg" },
+    { crate = "bitflags" },
+    { crate = "cfg-if" },
+    { crate = "chrono" },
+    { crate = "core-foundation-sys" },
+    { crate = "crc-fast" },
+    { crate = "crc32fast" },
+    { crate = "crypto-common" },
+    { crate = "digest" },
+    { crate = "errno" },
+    { crate = "fastrand" },
+    { crate = "fastzip" },
+    { crate = "generic-array" },
+    { crate = "getrandom" },
+    { crate = "iana-time-zone" },
+    { crate = "libc" },
+    { crate = "linux-raw-sys" },
+    { crate = "num-traits" },
+    { crate = "once_cell" },
+    { crate = "proc-macro2" },
+    { crate = "quote" },
+    { crate = "rustix" },
+    { crate = "sirocco" },
+    { crate = "spin" },
+    { crate = "syn" },
+    { crate = "tempfile" },
+    { crate = "thiserror" },
+    { crate = "thiserror-impl" },
+    { crate = "tinyvec" },
+    { crate = "typenum" },
+    { crate = "unicode-ident" },
+    { crate = "unicode-normalization" },
+    { crate = "version_check" },
+    { crate = "windows-core" },
+    { crate = "windows-implement" },
+    { crate = "windows-interface" },
+    { crate = "windows-link" },
+    { crate = "windows-result" },
+    { crate = "windows-strings" },
+    { crate = "windows-sys" },
+]

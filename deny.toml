@@ -1,0 +1,60 @@
+[graph]
+targets = [
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+]
+
+[advisories]
+unmaintained = "all"
+yanked = "deny"
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained but has no known vulnerability; moving to jiff is planned after 0.1.0" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser only reaches the desktop app, through icedcn and iced, which choose their own font parser" },
+]
+
+[licenses]
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+exceptions = [{ crate = "option-ext", allow = ["MPL-2.0"] }]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+workspace-dependencies = { duplicates = "deny", include-path-dependencies = true, unused = "deny" }
+deny = [
+    { crate = "bindgen", reason = "everything we ship is pure Rust" },
+    { crate = "cc", wrappers = ["wayland-backend"], reason = "everything we ship is pure Rust, except for the windows of the desktop app on Linux" },
+    { crate = "cmake", reason = "everything we ship is pure Rust" },
+    { crate = "pkg-config", wrappers = ["tiny-xlib", "wayland-sys", "x11-dl"], reason = "only the desktop app may look for system libraries, for its windows on Linux" },
+    { crate = "clap", wrappers = ["fastzip-cli"], reason = "only the command-line tool parses arguments" },
+    { crate = "ctrlc", wrappers = ["fastzip-cli"], reason = "only the command-line tool handles Ctrl+C" },
+    { crate = "dirs", wrappers = ["fastzip-gui"], reason = "only the desktop app stores settings" },
+    { crate = "iced", wrappers = ["fastzip-gui"], reason = "only the desktop app draws windows" },
+    { crate = "icedcn", wrappers = ["fastzip-gui"], reason = "only the desktop app draws windows" },
+    { crate = "rfd", wrappers = ["fastzip-gui"], reason = "only the desktop app opens dialogs" },
+    { crate = "sirocco", wrappers = ["fastzip"], reason = "ZIP and compression logic belongs in the library" },
+    { crate = "zip", wrappers = ["fastzip"], reason = "only the tests of the library compare with another ZIP implementation" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = [
+    "https://github.com/airstrike/cosmic-text",
+    "https://github.com/airstrike/iced.git",
+    "https://github.com/airstrike/icedcn",
+    "https://github.com/airstrike/winit.git",
+    "https://github.com/tautropfli/mundy.git",
+]
