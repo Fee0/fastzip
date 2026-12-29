@@ -24,7 +24,7 @@ use crate::filter::NameFilter;
 use crate::format::{BlockSize, EntryKind};
 use crate::progress::{EventHandler, Progress};
 use crate::sync::IgnorePoison;
-use crate::{CancelToken, Error, Event, ExistingFiles, Level, Threads, Warning};
+use crate::{CancelToken, Error, Event, ExistingFiles, Level, Result, Threads, Warning};
 use layout::{Layout, PlacedBytes};
 use output::{ArchiveOutput, PendingArchive, StreamOutput};
 use plan::{Plan, WorkUnit};
@@ -54,7 +54,7 @@ pub struct CompressSummary {
 /// Compresses files and folders into a new archive with the default settings.
 ///
 /// Fails if the archive already exists. Use [`Compressor`] to change that.
-pub fn compress<'a, I>(inputs: I, archive: impl AsRef<Path>) -> Result<CompressSummary, Error>
+pub fn compress<'a, I>(inputs: I, archive: impl AsRef<Path>) -> Result<CompressSummary>
 where
     I: IntoIterator,
     I::Item: Into<Input<'a>>,
@@ -155,11 +155,7 @@ impl<'h> Compressor<'h> {
     /// Compresses files and folders into an archive.
     ///
     /// The archive only appears under its name once it is complete.
-    pub fn compress<'a, I>(
-        &self,
-        inputs: I,
-        archive: impl AsRef<Path>,
-    ) -> Result<CompressSummary, Error>
+    pub fn compress<'a, I>(&self, inputs: I, archive: impl AsRef<Path>) -> Result<CompressSummary>
     where
         I: IntoIterator,
         I::Item: Into<Input<'a>>,
@@ -200,11 +196,7 @@ impl<'h> Compressor<'h> {
     }
 
     /// Writes the archive to any writer, such as a `Vec<u8>` or a socket, and returns the writer.
-    pub fn compress_to_writer<'a, I, W>(
-        &self,
-        inputs: I,
-        writer: W,
-    ) -> Result<(CompressSummary, W), Error>
+    pub fn compress_to_writer<'a, I, W>(&self, inputs: I, writer: W) -> Result<(CompressSummary, W)>
     where
         I: IntoIterator,
         I::Item: Into<Input<'a>>,
@@ -224,11 +216,7 @@ impl<'h> Compressor<'h> {
         Ok((summarize(scan, written, started), writer))
     }
 
-    fn write_archive<O: ArchiveOutput>(
-        &self,
-        scan: &Scan<'_>,
-        output: &O,
-    ) -> Result<Written, Error> {
+    fn write_archive<O: ArchiveOutput>(&self, scan: &Scan<'_>, output: &O) -> Result<Written> {
         if scan.entries.is_empty() {
             return Err(Error::NothingToCompress);
         }
@@ -312,7 +300,7 @@ impl<O: ArchiveOutput> Run<'_, '_, O> {
         &self,
         index: usize,
         worker: &mut Worker<'_, DefaultCompressor>,
-    ) -> Result<(), Error> {
+    ) -> Result<()> {
         let unit = &self.plan.units[index];
         let compressed = worker.compress(unit, self.spare_buffers.take_empty())?;
         self.report(unit);
@@ -321,7 +309,7 @@ impl<O: ArchiveOutput> Run<'_, '_, O> {
         Ok(())
     }
 
-    fn write(&self, placed: PlacedBytes) -> Result<(), Error> {
+    fn write(&self, placed: PlacedBytes) -> Result<()> {
         self.output.write(&placed).map_err(Error::Output)?;
         if placed.completes_unit {
             self.spare_buffers.put_back(placed.bytes);

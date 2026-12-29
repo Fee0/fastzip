@@ -9,7 +9,7 @@ use crate::filter::NameFilter;
 use crate::format::{
     BlockSize, EntryDescription, EntryKind, EntryName, Timestamp, UncompressedLen,
 };
-use crate::{CancelToken, Error, Warning};
+use crate::{CancelToken, Error, Result, Warning};
 
 const DEFAULT_FILE_PERMISSIONS: u32 = 0o644;
 #[cfg(not(unix))]
@@ -46,7 +46,7 @@ impl<'a> Scan<'a> {
         archive: Option<&Path>,
         filter: &NameFilter,
         cancel: &CancelToken,
-    ) -> Result<Self, Error> {
+    ) -> Result<Self> {
         let mut scan = Self {
             archive: archive.and_then(|path| fs::canonicalize(path).ok()),
             filter: filter.clone(),
@@ -64,7 +64,7 @@ impl<'a> Scan<'a> {
         self.entries.iter().map(|e| e.description.size.0).sum()
     }
 
-    fn add_input(&mut self, input: Input<'a>) -> Result<(), Error> {
+    fn add_input(&mut self, input: Input<'a>) -> Result<()> {
         match input.0 {
             InputSource::Path(path) => {
                 let name = match path.file_name() {
@@ -97,7 +97,7 @@ impl<'a> Scan<'a> {
         }
     }
 
-    fn add_named_path(&mut self, path: PathBuf, name: Option<EntryName>) -> Result<(), Error> {
+    fn add_named_path(&mut self, path: PathBuf, name: Option<EntryName>) -> Result<()> {
         let metadata = fs::metadata(&path).during(Action::Read, &path)?;
         if metadata.is_dir() {
             if let Some(name) = &name {
@@ -111,7 +111,7 @@ impl<'a> Scan<'a> {
         }
     }
 
-    fn add_content(&mut self, folder: PathBuf, name: Option<EntryName>) -> Result<(), Error> {
+    fn add_content(&mut self, folder: PathBuf, name: Option<EntryName>) -> Result<()> {
         let mut open_folders = vec![self.list(&folder, name)?];
         while let Some(open) = open_folders.last_mut() {
             let Some(child) = open.children.next() else {
@@ -140,7 +140,7 @@ impl<'a> Scan<'a> {
         Ok(())
     }
 
-    fn list(&self, folder: &Path, name: Option<EntryName>) -> Result<OpenFolder, Error> {
+    fn list(&self, folder: &Path, name: Option<EntryName>) -> Result<OpenFolder> {
         self.cancel.check()?;
         let mut children = fs::read_dir(folder)
             .and_then(|entries| entries.collect::<Result<Vec<DirEntry>, _>>())
@@ -167,12 +167,7 @@ impl<'a> Scan<'a> {
         });
     }
 
-    fn add_symlink(
-        &mut self,
-        path: &Path,
-        name: EntryName,
-        metadata: &Metadata,
-    ) -> Result<(), Error> {
+    fn add_symlink(&mut self, path: &Path, name: EntryName, metadata: &Metadata) -> Result<()> {
         if !self.filter.admits(name.as_str()) {
             return Ok(());
         }
@@ -232,7 +227,7 @@ impl<'a> Scan<'a> {
         })
     }
 
-    fn refuse_duplicate_names(&self) -> Result<(), Error> {
+    fn refuse_duplicate_names(&self) -> Result<()> {
         let mut seen = HashSet::with_capacity(self.entries.len());
         for entry in &self.entries {
             let name = entry.description.name.as_str();

@@ -1,5 +1,5 @@
 use super::{BitPosition, CompressedStream};
-use crate::Error;
+use crate::Result;
 use crate::codec::{BlockPosition, CorruptData, StreamDecoder, StreamRest, put_stored_block};
 
 const EMPTY_FIXED_BLOCK: (u64, usize) = (0b010, 10);
@@ -74,7 +74,7 @@ pub(crate) struct ResumePoint {
 }
 
 impl ResumePoint {
-    pub(crate) fn new(stream: &impl CompressedStream, at: BitPosition) -> Result<Self, Error> {
+    pub(crate) fn new(stream: &impl CompressedStream, at: BitPosition) -> Result<Self> {
         let shared_byte = match at.bit_in_byte() {
             0 => 0,
             _ => stream.read(at.byte(), 1, &mut Vec::new())?[0],
@@ -107,7 +107,7 @@ pub(crate) struct BlockBorder {
 impl BlockBorder {
     pub(crate) const LONGEST_TEST_OUTPUT: usize = 512;
 
-    pub(crate) fn at(stream: &impl CompressedStream, at: BitPosition) -> Result<Self, Error> {
+    pub(crate) fn at(stream: &impl CompressedStream, at: BitPosition) -> Result<Self> {
         let count = at.bit_in_byte();
         let bits = if count == 0 {
             0

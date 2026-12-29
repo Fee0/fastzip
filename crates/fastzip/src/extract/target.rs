@@ -16,7 +16,7 @@ use super::write_order::WriteOrder;
 use crate::archive::Entry;
 use crate::error::{Action, IoContext};
 use crate::storage::{PositionalFile, renamable, temporary_file_beside};
-use crate::{Error, ExistingFiles, Timestamps};
+use crate::{Error, ExistingFiles, Result, Timestamps};
 
 pub(super) enum Target {
     Discard,
@@ -30,7 +30,7 @@ pub(super) struct TargetFolder {
 }
 
 impl TargetFolder {
-    fn create(&self, file: &SelectedFile<'_>) -> Result<Option<UnfinishedFile>, Error> {
+    fn create(&self, file: &SelectedFile<'_>) -> Result<Option<UnfinishedFile>> {
         let path = file.path.inside(&self.root);
         let entry = file.entry;
         let content = match create_with_folder(&path, &new_file_options(entry)) {
@@ -84,13 +84,13 @@ impl UnfinishedFile {
         }
     }
 
-    pub(super) fn write_at(&self, bytes: &[u8], offset: u64) -> Result<(), Error> {
+    pub(super) fn write_at(&self, bytes: &[u8], offset: u64) -> Result<()> {
         self.file()
             .write_fully_at(bytes, offset)
             .during(Action::Write, &self.path)
     }
 
-    fn finish(mut self) -> Result<(), Error> {
+    fn finish(mut self) -> Result<()> {
         if let Some(modified) = self.modified {
             self.file()
                 .set_modified(modified)
@@ -158,11 +158,7 @@ impl Target {
         }
     }
 
-    pub(super) fn write_whole(
-        &self,
-        file: &SelectedFile<'_>,
-        content: &[u8],
-    ) -> Result<Outcome, Error> {
+    pub(super) fn write_whole(&self, file: &SelectedFile<'_>, content: &[u8]) -> Result<Outcome> {
         if let Self::Folder(folder) = self {
             let Some(unfinished) = folder.create(file)? else {
                 return Ok(Outcome::SkippedExisting);
@@ -217,7 +213,7 @@ impl LargeOutput {
         &self,
         file: &SelectedFile<'_>,
         target: &Target,
-    ) -> Result<Option<Arc<UnfinishedFile>>, Error> {
+    ) -> Result<Option<Arc<UnfinishedFile>>> {
         let mut state = self.lock();
         if let LargeDestination::NotOpened = state.destination {
             state.destination = match target {
@@ -246,7 +242,7 @@ impl LargeOutput {
         opened: Option<Arc<UnfinishedFile>>,
         part: Range<u64>,
         checksum: Crc32,
-    ) -> Result<Option<Outcome>, Error> {
+    ) -> Result<Option<Outcome>> {
         drop(opened);
         let mut state = self.lock();
         state.checksums.insert(part.start, checksum);

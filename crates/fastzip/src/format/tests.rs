@@ -1,6 +1,7 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use super::*;
+use crate::FormatError;
 
 const PIECE: u64 = 1 << 20;
 const FILE_NAME: &str = "file.bin";

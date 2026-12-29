@@ -2,7 +2,8 @@ use crate::checksum::crc32;
 use std::collections::HashMap;
 
 use super::bytes::{Cursor, PutLittleEndian};
-use super::{ArchiveOffset, BlockSize, CheckedEntry, CompressedLen, FormatError, Method};
+use super::{ArchiveOffset, BlockSize, CheckedEntry, CompressedLen, Method};
+use crate::FormatError;
 
 const MARKER: [u8; 4] = *b"FZIX";
 const VERSION: u16 = 1;

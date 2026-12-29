@@ -11,7 +11,7 @@ use crate::archive::{Archive, Entry};
 use crate::filter::NameFilter;
 use crate::format::{ArchiveOffset, BlockRecord, BlockSize, UncompressedLen};
 use crate::resume::PieceStarts;
-use crate::{EntryKind, Error, Method, Warning};
+use crate::{EntryKind, Error, Method, Result, Warning};
 
 const FILES_WRITTEN_SIDE_BY_SIDE: usize = 16;
 const USEFUL_WRITERS_PER_FILE: usize = 6;
@@ -47,7 +47,7 @@ impl<'a> Selection<'a> {
         archive: &'a Archive<'_>,
         filter: &NameFilter,
         purpose: Purpose,
-    ) -> Result<Self, Error> {
+    ) -> Result<Self> {
         let mut selection = Self::default();
         selection.files.reserve(archive.entries().len());
         for (position, entry) in archive.entries().iter().enumerate() {
@@ -95,7 +95,7 @@ impl<'a> Selection<'a> {
         folders.difference(&with_files).copied().collect()
     }
 
-    pub(super) fn folders(&self) -> Result<BTreeSet<&str>, Error> {
+    pub(super) fn folders(&self) -> Result<BTreeSet<&str>> {
         let mut folders = BTreeSet::new();
         for directory in &self.directories {
             add_with_parents(Some(directory.path.as_str()), &mut folders);
@@ -267,7 +267,7 @@ impl Plan {
         plan
     }
 
-    pub(super) fn refuse_unfinished(&self, files: &[SelectedFile<'_>]) -> Result<(), Error> {
+    pub(super) fn refuse_unfinished(&self, files: &[SelectedFile<'_>]) -> Result<()> {
         let unfinished = self
             .large_files
             .iter()

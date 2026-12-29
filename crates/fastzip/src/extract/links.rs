@@ -8,7 +8,7 @@ use super::plan::SelectedFile;
 use crate::archive::Archive;
 use crate::error::{Action, IoContext};
 use crate::storage::temporary_name;
-use crate::{CancelToken, Error, ExistingFiles, Warning};
+use crate::{CancelToken, Error, ExistingFiles, Result, Warning};
 
 #[derive(Default)]
 pub(super) struct LinkTargets {
@@ -21,7 +21,7 @@ impl LinkTargets {
         archive: &Archive<'_>,
         links: &[SelectedFile<'_>],
         cancel: &CancelToken,
-    ) -> Result<Self, Error> {
+    ) -> Result<Self> {
         let mut targets = Self::default();
         let mut reader = archive.reader();
         for link in links {
@@ -56,7 +56,7 @@ pub(super) fn create_link(
     path: PathBuf,
     target: &str,
     existing: ExistingFiles,
-) -> Result<LinkOutcome, Error> {
+) -> Result<LinkOutcome> {
     let created = if path.symlink_metadata().is_err() {
         make_symlink(target, &path)
     } else {
@@ -72,7 +72,7 @@ pub(super) fn create_link(
     })
 }
 
-fn replace_with_link(path: &Path, target: &str) -> Result<io::Result<()>, Error> {
+fn replace_with_link(path: &Path, target: &str) -> Result<io::Result<()>> {
     let folder = path.parent().unwrap_or(Path::new("."));
     let made = temporary_name().make_in(folder, |temporary| make_symlink(target, temporary));
     let mut temporary = match made {
@@ -88,10 +88,7 @@ fn replace_with_link(path: &Path, target: &str) -> Result<io::Result<()>, Error>
     replaced.during(Action::Create, path).map(Ok)
 }
 
-pub(super) fn refuse_links_below_links(
-    links: &[SelectedFile<'_>],
-    root: &Path,
-) -> Result<(), Error> {
+pub(super) fn refuse_links_below_links(links: &[SelectedFile<'_>], root: &Path) -> Result<()> {
     let mut checked = BTreeSet::new();
     for link in links {
         let mut next = link.path.parent();

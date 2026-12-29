@@ -224,7 +224,7 @@ fn an_index_that_cuts_blocks_differently_is_an_error_not_different_content() {
     ));
 }
 
-fn extract_twice(existing: ExistingFiles) -> (Result<ExtractSummary, Error>, Files, TempDir) {
+fn extract_twice(existing: ExistingFiles) -> (Result<ExtractSummary>, Files, TempDir) {
     let files = varied_files();
     let folder = tempfile::tempdir().unwrap();
     fs::write(folder.path().join("text"), "mine").unwrap();
@@ -298,11 +298,7 @@ fn archive_with_symlink(name: &str, target: &str, other_file: &str) -> Vec<u8> {
     writer.finish().unwrap().into_inner()
 }
 
-fn extract_into(
-    folder: &Path,
-    bytes: Vec<u8>,
-    existing: ExistingFiles,
-) -> Result<ExtractSummary, Error> {
+fn extract_into(folder: &Path, bytes: Vec<u8>, existing: ExistingFiles) -> Result<ExtractSummary> {
     Extractor::new()
         .existing_files(existing)
         .extract(&Archive::from_bytes(bytes)?, folder)

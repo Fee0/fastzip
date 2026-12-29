@@ -3,7 +3,7 @@ use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
 use super::scan::ScannedEntry;
-use crate::Error;
+use crate::Result;
 use crate::format::{BlockSize, Method};
 use crate::sync::IgnorePoison;
 
@@ -31,8 +31,8 @@ struct Reading {
 impl LargeFile {
     pub(super) fn file_for_one_block(
         &self,
-        open: impl FnOnce() -> Result<File, Error>,
-    ) -> Result<Arc<File>, Error> {
+        open: impl FnOnce() -> Result<File>,
+    ) -> Result<Arc<File>> {
         let mut reading = self.reading.lock().ignore_poison();
         let file = match reading.file.take() {
             Some(file) => file,
@@ -47,8 +47,8 @@ impl LargeFile {
 
     pub(super) fn method_or_decide(
         &self,
-        decide: impl FnOnce() -> Result<Method, Error>,
-    ) -> Result<Method, Error> {
+        decide: impl FnOnce() -> Result<Method>,
+    ) -> Result<Method> {
         let mut method = self.method.lock().ignore_poison();
         if let Some(decided) = *method {
             return Ok(decided);

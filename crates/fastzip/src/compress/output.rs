@@ -10,7 +10,7 @@ use crate::error::{Action, IoContext};
 use crate::format::SizesPlacement;
 use crate::storage::{PositionalFile, renamable, temporary_file_beside};
 use crate::sync::IgnorePoison;
-use crate::{Error, ExistingFiles};
+use crate::{Error, ExistingFiles, Result};
 
 const ARCHIVE_PERMISSIONS: u32 = 0o666;
 
@@ -61,7 +61,7 @@ pub(super) struct PendingArchive {
 }
 
 impl PendingArchive {
-    pub(super) fn beside(destination: &Path) -> Result<Self, Error> {
+    pub(super) fn beside(destination: &Path) -> Result<Self> {
         Ok(Self {
             file: temporary_file_beside(destination, ARCHIVE_PERMISSIONS)
                 .during(Action::Create, destination)?,
@@ -73,7 +73,7 @@ impl PendingArchive {
         self.file.as_file()
     }
 
-    pub(super) fn commit(self, existing: ExistingFiles) -> Result<(), Error> {
+    pub(super) fn commit(self, existing: ExistingFiles) -> Result<()> {
         let destination = renamable(&self.destination).during(Action::Create, &self.destination)?;
         let outcome = match existing {
             ExistingFiles::Overwrite => self.file.persist(&destination),

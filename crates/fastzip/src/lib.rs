@@ -3,7 +3,7 @@
 //! ```no_run
 //! use fastzip::{Archive, Compressor, Extractor, Level};
 //!
-//! fn main() -> Result<(), fastzip::Error> {
+//! fn main() -> fastzip::Result<()> {
 //!     Compressor::new()
 //!         .level(Level::SMALLEST)
 //!         .exclude("target")
@@ -49,10 +49,10 @@ mod text;
 
 pub use archive::{Archive, ArchiveReader, Entry};
 pub use compress::{CompressSummary, Compressor, Input, compress};
-pub use error::{Action, Counted, Error};
+pub use error::{Action, Counted, Error, FormatError, Result};
 pub use extract::{ExtractSummary, Extractor, extract};
 pub use folder_tree::{Folder, FolderId, FolderTree};
-pub use format::{EntryKind, FormatError, Method};
+pub use format::{EntryKind, Method};
 pub use naming::{
     ARCHIVE_EXTENSION, ExtractionFolder, archive_name_from_input, default_archive_name,
     has_archive_extension,

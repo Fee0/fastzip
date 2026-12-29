@@ -10,7 +10,7 @@ pub(crate) use splice::{BlockBorder, ResumePoint};
 use starts::NearestStart;
 pub(crate) use starts::{PieceStarts, has_block_headers_throughout};
 
-use crate::Error;
+use crate::Result;
 pub(crate) use crate::codec::HISTORY_LEN;
 
 pub(crate) const READ_LEN: usize = 64 << 10;
@@ -35,19 +35,14 @@ impl BitPosition {
 pub(crate) trait CompressedStream {
     fn len(&self) -> u64;
 
-    fn read<'b>(
-        &'b self,
-        start: u64,
-        len: usize,
-        buffer: &'b mut Vec<u8>,
-    ) -> Result<&'b [u8], Error>;
+    fn read<'b>(&'b self, start: u64, len: usize, buffer: &'b mut Vec<u8>) -> Result<&'b [u8]>;
 
     fn read_up_to<'b>(
         &'b self,
         start: u64,
         longest: usize,
         buffer: &'b mut Vec<u8>,
-    ) -> Result<&'b [u8], Error> {
+    ) -> Result<&'b [u8]> {
         let len = (self.len() - start).min(longest as u64) as usize;
         self.read(start, len, buffer)
     }
@@ -57,7 +52,7 @@ pub(crate) trait CompressedStream {
         stop: u64,
         start: u64,
         buffer: &'b mut Vec<u8>,
-    ) -> Result<&'b [u8], Error> {
+    ) -> Result<&'b [u8]> {
         let len = (stop - start).min(READ_LEN as u64) as usize;
         self.read(start, len, buffer)
     }

@@ -5,7 +5,7 @@ use super::plan::SelectedFile;
 use super::target::{LargeOutput, UnfinishedFile};
 use super::worker::Shared;
 use super::write_order::{LeftMemory, Place, Turn, WritingTurn};
-use crate::Error;
+use crate::Result;
 use crate::checksum::Crc32;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,7 +62,7 @@ impl<'s, 'r> LargeFileWriting<'s, 'r, '_> {
         &self.shared.plan.large_files[self.large_file].output
     }
 
-    fn open(self) -> Result<Option<Arc<UnfinishedFile>>, Error> {
+    fn open(self) -> Result<Option<Arc<UnfinishedFile>>> {
         self.output().open(self.file(), self.shared.target)
     }
 
@@ -75,12 +75,7 @@ impl<'s, 'r> LargeFileWriting<'s, 'r, '_> {
         is_in_order.then(|| self.place_for(part))
     }
 
-    pub(super) fn write_part(
-        self,
-        offset: u64,
-        content: &[u8],
-        checksum: Crc32,
-    ) -> Result<(), Error> {
+    pub(super) fn write_part(self, offset: u64, content: &[u8], checksum: Crc32) -> Result<()> {
         let opened = self.open()?;
         if let Some(file) = &opened {
             file.write_at(content, offset)?;
@@ -101,7 +96,7 @@ impl<'s, 'r> LargeFileWriting<'s, 'r, '_> {
         offset: u64,
         content: &[u8],
         checksum: Crc32,
-    ) -> Result<(), Error> {
+    ) -> Result<()> {
         match place {
             Some(place) => self.write_in_order(place, BlockContent::Borrowed(content, checksum)),
             None => self.write_part(offset, content, checksum),
@@ -112,7 +107,7 @@ impl<'s, 'r> LargeFileWriting<'s, 'r, '_> {
         self,
         place: Place<'_, FinishedBlock>,
         content: BlockContent<'_>,
-    ) -> Result<(), Error> {
+    ) -> Result<()> {
         let part = place.part();
         let is_written_to_disk = self.open()?.is_some();
         if !is_written_to_disk {
@@ -137,7 +132,7 @@ impl<'s, 'r> LargeFileWriting<'s, 'r, '_> {
         Ok(())
     }
 
-    fn write_content(self, offset: u64, content: BlockContent<'_>) -> Result<(), Error> {
+    fn write_content(self, offset: u64, content: BlockContent<'_>) -> Result<()> {
         match content {
             BlockContent::Borrowed(content, checksum) => self.write_part(offset, content, checksum),
             BlockContent::Owned(block) => {

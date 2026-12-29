@@ -13,6 +13,7 @@ A parallel ZIP library and command-line tool in pure Rust. Goal: the fastest on 
   - Give magic numbers a named constant, with the unit in the name: `BLOCK_SIZE_BYTES`.
   - Use types to state rules: enums instead of flags, newtypes instead of bare integers that can be mixed up.
   - Put the reason for a surprising choice in a test name or the commit message.
+- Put a module with submodules in `name.rs` beside its folder `name/`, never in `name/mod.rs`. Clippy enforces this.
 - When you touch code that has any other comment, make the code clear enough to delete it.
 - `bench/` is exempt from these comment rules.
 
@@ -21,6 +22,7 @@ A parallel ZIP library and command-line tool in pure Rust. Goal: the fastest on 
 - `crates/fastzip` is the library: ZIP format, compression, scheduling and file I/O.
   - It never prints, parses arguments, reads environment variables or exits the process.
   - Clippy enforces this through `crates/fastzip/clippy.toml` and the lints in `lib.rs`.
+  - Its public error types live in `error.rs` and use `thiserror`. Every fallible public function returns `fastzip::Result`.
   - It returns typed errors, and reports progress and accepts cancellation through its API.
 - `crates/fastzip-cli` is a thin binary: arguments, output, progress display, Ctrl+C and exit codes.
   - It contains no ZIP or compression logic. If another program could use it, it belongs in the core.

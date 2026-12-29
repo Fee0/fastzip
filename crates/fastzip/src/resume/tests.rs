@@ -13,7 +13,7 @@ impl CompressedStream for InMemory {
         self.0.len() as u64
     }
 
-    fn read<'b>(&'b self, at: u64, len: usize, _: &'b mut Vec<u8>) -> Result<&'b [u8], Error> {
+    fn read<'b>(&'b self, at: u64, len: usize, _: &'b mut Vec<u8>) -> Result<&'b [u8]> {
         Ok(&self.0[at as usize..at as usize + len])
     }
 }

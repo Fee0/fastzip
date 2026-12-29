@@ -9,14 +9,14 @@ use tempfile::TempDir;
 
 use super::path::path_components;
 use super::plan::{SelectedFile, Selection};
-use crate::Error;
+use crate::Result;
 use crate::storage::temporary_name;
 
 const NUMBER_OF_SECOND_FILE: u64 = 2;
 const USUALLY_IGNORES_CASE: bool = cfg!(any(windows, target_os = "macos"));
 
 impl Selection<'_> {
-    pub(super) fn number_clashing_files(&mut self, root: &Path) -> Result<(), Error> {
+    pub(super) fn number_clashing_files(&mut self, root: &Path) -> Result<()> {
         let folders = self.folders()?;
         if !self.may_have_clashes(&folders) {
             return Ok(());

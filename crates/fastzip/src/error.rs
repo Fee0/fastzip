@@ -2,7 +2,10 @@ use std::io;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use crate::{FormatError, Method};
+use crate::Method;
+
+/// The result of every fallible function in this library.
+pub type Result<T, E = Error> = std::result::Result<T, E>;
 
 /// Why an operation failed. Can be displayed as text.
 #[derive(Debug, thiserror::Error)]
@@ -52,6 +55,24 @@ pub enum Error {
     Cancelled,
 }
 
+/// Why a file is not a valid ZIP archive.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum FormatError {
+    #[error("this is not a zip archive")]
+    NotAZip,
+    #[error("the archive ends too early")]
+    Truncated,
+    #[error("the archive's file list is damaged")]
+    DamagedDirectory,
+    #[error("a file's header is missing")]
+    MissingLocalHeader,
+    #[error("'{0}' overlaps with other data in the archive")]
+    OverlappingEntries(String),
+    #[error("'{0}' claims a size its data cannot have")]
+    ImpossibleSize(String),
+}
+
 /// What was being done when reading or writing failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -91,11 +112,11 @@ impl std::fmt::Display for Counted {
 }
 
 pub(crate) trait IoContext<T> {
-    fn during(self, action: Action, path: &Path) -> Result<T, Error>;
+    fn during(self, action: Action, path: &Path) -> Result<T>;
 }
 
 impl<T> IoContext<T> for io::Result<T> {
-    fn during(self, action: Action, path: &Path) -> Result<T, Error> {
+    fn during(self, action: Action, path: &Path) -> Result<T> {
         self.map_err(|source| Error::Io {
             action,
             path: path.to_path_buf(),

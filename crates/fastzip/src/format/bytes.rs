@@ -1,4 +1,4 @@
-use super::FormatError;
+use crate::FormatError;
 
 pub(super) trait PutLittleEndian {
     fn put_u16(&mut self, value: u16);

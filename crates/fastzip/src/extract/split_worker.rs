@@ -1,7 +1,6 @@
 use super::chain::{Confirmed, NextLink, SplitStream};
 use super::large_write::{BlockContent, FinishedBlock, IsPiece};
 use super::worker::{FollowUp, Shared, Worker};
-use crate::Error;
 use crate::archive::{ArchiveView, Entry, LONGEST_CHUNK_BYTES};
 use crate::checksum::Crc32;
 use crate::codec::{BlockDecompressor, DefaultStreamDecoder, StreamDecoder, StreamRest};
@@ -10,6 +9,7 @@ use crate::resume::{
     BitPosition, BlockBorder, CompressedStream, Filler, HISTORY_LEN, Piece, PieceEnd, ResumePoint,
     decode_piece,
 };
+use crate::{Error, Result};
 
 const WAITING_CONFIRMED_CHUNKS_PER_THREAD: usize = 2;
 
@@ -26,7 +26,7 @@ pub(super) struct EntryStream<'v, 'r> {
 }
 
 impl<'v, 'r> EntryStream<'v, 'r> {
-    pub(super) fn open(view: &'v ArchiveView<'r>, entry: &Entry) -> Result<Self, Error> {
+    pub(super) fn open(view: &'v ArchiveView<'r>, entry: &Entry) -> Result<Self> {
         let start = view.content_start(entry, &mut Vec::new())?;
         Ok(Self::starting_at(start, view, entry))
     }
@@ -45,18 +45,13 @@ impl CompressedStream for EntryStream<'_, '_> {
         self.len
     }
 
-    fn read<'b>(
-        &'b self,
-        start: u64,
-        len: usize,
-        buffer: &'b mut Vec<u8>,
-    ) -> Result<&'b [u8], Error> {
+    fn read<'b>(&'b self, start: u64, len: usize, buffer: &'b mut Vec<u8>) -> Result<&'b [u8]> {
         self.view.read_at(self.start.after(start), len, buffer)
     }
 }
 
 impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
-    pub(super) fn decode_stream_piece(&mut self, piece: usize) -> Result<(), Error> {
+    pub(super) fn decode_stream_piece(&mut self, piece: usize) -> Result<()> {
         let shared = self.shared;
         let split = shared.split_stream();
         let start = self.content_start(split.large_file)?;
@@ -84,7 +79,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         split: &SplitStream,
         start: ArchiveOffset,
         link: NextLink,
-    ) -> Result<(), Error> {
+    ) -> Result<()> {
         let shared = self.shared;
         let entry = entry_of(shared, split);
         let NextLink {
@@ -134,7 +129,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         start: ArchiveOffset,
         index: usize,
         confirmed: Confirmed,
-    ) -> Result<(PieceEnd, u64, Vec<u8>), Error> {
+    ) -> Result<(PieceEnd, u64, Vec<u8>)> {
         let shared = self.shared;
         let entry = entry_of(shared, split);
         let stream = EntryStream::starting_at(start, &self.view, entry);
@@ -191,7 +186,7 @@ impl<'e> KnownHistoryDecoder<'e> {
         entry: &'e Entry,
         stream: &EntryStream<'_, '_>,
         confirmed: &Confirmed,
-    ) -> Result<Self, Error> {
+    ) -> Result<Self> {
         let mut output = vec![0; HISTORY_LEN + LONGEST_CHUNK_BYTES];
         let decoder = ResumePoint::new(stream, confirmed.position)?
             .decoder(&confirmed.history, &mut output)
@@ -210,8 +205,8 @@ impl<'e> KnownHistoryDecoder<'e> {
         &mut self,
         mut input: &[u8],
         rest: StreamRest,
-        mut emit: impl FnMut(&[u8]) -> Result<(), Error>,
-    ) -> Result<(), Error> {
+        mut emit: impl FnMut(&[u8]) -> Result<()>,
+    ) -> Result<()> {
         loop {
             let progress = self
                 .decoder
@@ -260,7 +255,7 @@ struct ConfirmedChunks<'w, 'r, 'c> {
 }
 
 impl ConfirmedChunks<'_, '_, '_> {
-    fn push(&mut self, content: &[u8]) -> Result<(), Error> {
+    fn push(&mut self, content: &[u8]) -> Result<()> {
         let queue = &self.shared.queue;
         if queue.is_stopped() {
             return Err(Error::Cancelled);
@@ -288,7 +283,7 @@ pub(super) fn write_follow_up(
     shared: &Shared<'_, '_>,
     follow_up: FollowUp,
     filler: &mut Option<Filler>,
-) -> Result<(), Error> {
+) -> Result<()> {
     match follow_up {
         FollowUp::Chunk {
             large_file,
@@ -334,7 +329,7 @@ pub(super) fn write_confirmed(
     offset: u64,
     len: usize,
     finish: impl FnOnce() -> FinishedBlock,
-) -> Result<(), Error> {
+) -> Result<()> {
     if len == 0 {
         shared.finish_block(finish());
         return Ok(());

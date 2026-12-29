@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf, is_separator};
 
-use crate::Error;
+use crate::{Error, Result};
 
 #[cfg(windows)]
 const REPLACEMENT: &str = "_";
@@ -19,7 +19,7 @@ pub(super) fn path_components(path: &str) -> impl Iterator<Item = &str> {
 }
 
 impl SafePath {
-    pub(super) fn check(name: &str) -> Result<Option<Self>, Error> {
+    pub(super) fn check(name: &str) -> Result<Option<Self>> {
         let refuse = || Err(Error::UnsafePath(name.to_owned()));
         if name.starts_with(is_separator) {
             return refuse();

@@ -1,8 +1,8 @@
 use std::num::NonZeroUsize;
 
-use crate::Error;
 use crate::codec::{BlockCompressor, DefaultCompressor, Effort};
 use crate::processors::usable_processors;
+use crate::{Error, Result};
 
 const HIGHEST_LEVEL: u8 = 9;
 
@@ -15,7 +15,7 @@ impl Level {
     pub const FASTEST: Self = Self(1);
     pub const SMALLEST: Self = Self(HIGHEST_LEVEL);
 
-    pub fn new(level: u8) -> Result<Self, Error> {
+    pub fn new(level: u8) -> Result<Self> {
         if level <= HIGHEST_LEVEL {
             Ok(Self(level))
         } else {

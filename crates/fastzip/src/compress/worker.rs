@@ -16,7 +16,7 @@ use crate::format::{
     UncompressedLen,
 };
 use crate::storage::{PositionalFile, independent_handle};
-use crate::{CancelToken, Error, Level};
+use crate::{CancelToken, Error, Level, Result};
 
 const SAMPLES_PER_LARGE_FILE: u64 = 16;
 
@@ -77,11 +77,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         }
     }
 
-    pub(super) fn compress(
-        &mut self,
-        unit: &WorkUnit,
-        bytes: Vec<u8>,
-    ) -> Result<CompressedUnit, Error> {
+    pub(super) fn compress(&mut self, unit: &WorkUnit, bytes: Vec<u8>) -> Result<CompressedUnit> {
         match unit {
             WorkUnit::Batch(entries) => {
                 self.own_handle = None;
@@ -97,7 +93,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         &mut self,
         range: Range<usize>,
         mut bytes: Vec<u8>,
-    ) -> Result<CompressedUnit, Error> {
+    ) -> Result<CompressedUnit> {
         let mut packed = Vec::with_capacity(range.len());
         for entry in range {
             let offset_in_unit = bytes.len() as u64;
@@ -126,7 +122,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         description: &EntryDescription,
         source: &BlockSource<'_>,
         bytes: &mut Vec<u8>,
-    ) -> Result<EncodedContent, Error> {
+    ) -> Result<EncodedContent> {
         let header_start = bytes.len();
         let content_start = header_start + description.local_header_len();
         bytes.resize(content_start, 0);
@@ -152,7 +148,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         size: UncompressedLen,
         source: &BlockSource<'_>,
         bytes: &mut Vec<u8>,
-    ) -> Result<(Method, Crc32), Error> {
+    ) -> Result<(Method, Crc32)> {
         let input = source.read(0, size.0 as usize, &mut self.read_buffer)?;
         let content_start = bytes.len();
         let crc = Crc32::of(input);
@@ -175,7 +171,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         size: UncompressedLen,
         source: &BlockSource<'_>,
         bytes: &mut Vec<u8>,
-    ) -> Result<(Method, Crc32), Error> {
+    ) -> Result<(Method, Crc32)> {
         let method = match self.compressor {
             None => Method::Stored,
             Some(_) => Method::Deflated,
@@ -206,7 +202,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         large_file: &LargeFile,
         block: u64,
         mut bytes: Vec<u8>,
-    ) -> Result<CompressedUnit, Error> {
+    ) -> Result<CompressedUnit> {
         let entry = &self.entries[large_file.entry];
         let size = entry.description.size;
         let source = self.source_of_block(large_file, entry)?;
@@ -243,7 +239,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         &mut self,
         large_file: &LargeFile,
         entry: &'s ScannedEntry<'_>,
-    ) -> Result<BlockSource<'s>, Error> {
+    ) -> Result<BlockSource<'s>> {
         let Content::File(path) = &entry.content else {
             return BlockSource::open(entry);
         };
@@ -263,11 +259,7 @@ impl<'s, C: BlockCompressor> Worker<'s, C> {
         Ok(BlockSource::File(file, path))
     }
 
-    fn choose_method(
-        &mut self,
-        source: &BlockSource<'_>,
-        size: UncompressedLen,
-    ) -> Result<Method, Error> {
+    fn choose_method(&mut self, source: &BlockSource<'_>, size: UncompressedLen) -> Result<Method> {
         let last_start = size.0 - SAMPLE_LEN_BYTES as u64;
         for sample in 0..SAMPLES_PER_LARGE_FILE {
             let start = last_start / (SAMPLES_PER_LARGE_FILE - 1) * sample;
@@ -306,7 +298,7 @@ enum BlockSource<'a> {
 }
 
 impl<'a> BlockSource<'a> {
-    fn open(entry: &'a ScannedEntry<'_>) -> Result<Self, Error> {
+    fn open(entry: &'a ScannedEntry<'_>) -> Result<Self> {
         Ok(match &entry.content {
             Content::Nothing => Self::Memory(&[]),
             Content::Memory(content) => Self::Memory(content),
@@ -316,7 +308,7 @@ impl<'a> BlockSource<'a> {
         })
     }
 
-    fn corrected(&self, listed: &EntryDescription) -> Result<Option<EntryDescription>, Error> {
+    fn corrected(&self, listed: &EntryDescription) -> Result<Option<EntryDescription>> {
         let Self::File(file, path) = self else {
             return Ok(None);
         };
@@ -331,7 +323,7 @@ impl<'a> BlockSource<'a> {
         }))
     }
 
-    fn read<'b>(&self, start: u64, len: usize, buffer: &'b mut [u8]) -> Result<&'b [u8], Error>
+    fn read<'b>(&self, start: u64, len: usize, buffer: &'b mut [u8]) -> Result<&'b [u8]>
     where
         'a: 'b,
     {

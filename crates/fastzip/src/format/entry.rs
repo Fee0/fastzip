@@ -5,7 +5,8 @@ use crate::checksum::crc32;
 use super::bytes::{Cursor, PutLittleEndian};
 use super::name::{self, Backslash, EntryName};
 use super::zip64::{VERSION_ZIP64, ZIP64_EXTRA_ID, ZipField32, is_escaped_u32};
-use super::{ArchiveOffset, CompressedLen, FormatError, Timestamp, UncompressedLen};
+use super::{ArchiveOffset, CompressedLen, Timestamp, UncompressedLen};
+use crate::FormatError;
 
 const LOCAL_SIGNATURE: u32 = 0x0403_4B50;
 const CENTRAL_SIGNATURE: u32 = 0x0201_4B50;

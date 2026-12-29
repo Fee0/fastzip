@@ -29,7 +29,7 @@ use crate::error::{Action, Counted, IoContext};
 use crate::filter::NameFilter;
 use crate::progress::{EventHandler, Progress};
 use crate::sync::IgnorePoison;
-use crate::{CancelToken, Error, Event, ExistingFiles, Threads, Timestamps, Warning};
+use crate::{CancelToken, Error, Event, ExistingFiles, Result, Threads, Timestamps, Warning};
 use links::{LinkOutcome, LinkTargets, create_link, refuse_links_below_links};
 pub(crate) use path::is_usable_file_name;
 use plan::{Plan, Purpose, SelectedFile, Selection, WorkUnit, total_bytes};
@@ -56,10 +56,7 @@ pub struct ExtractSummary {
 /// Extracts an archive into a folder with the default settings.
 ///
 /// Fails if a file already exists. Use [`Extractor`] to change that.
-pub fn extract(
-    archive: impl AsRef<Path>,
-    folder: impl AsRef<Path>,
-) -> Result<ExtractSummary, Error> {
+pub fn extract(archive: impl AsRef<Path>, folder: impl AsRef<Path>) -> Result<ExtractSummary> {
     Extractor::new().extract(&Archive::open(archive)?, folder)
 }
 
@@ -184,7 +181,7 @@ impl<'h> Extractor<'h> {
         &self,
         archive: &Archive<'_>,
         folder: impl AsRef<Path>,
-    ) -> Result<ExtractSummary, Error> {
+    ) -> Result<ExtractSummary> {
         let root = folder.as_ref();
         let started = Instant::now();
         let (selection, targets) = self.select_for_writing(archive, root)?;
@@ -228,7 +225,7 @@ impl<'h> Extractor<'h> {
         &self,
         archive: &Archive<'_>,
         folder: impl AsRef<Path>,
-    ) -> Result<Option<PathBuf>, Error> {
+    ) -> Result<Option<PathBuf>> {
         let root = folder.as_ref();
         if !root.exists() {
             return Ok(None);
@@ -258,7 +255,7 @@ impl<'h> Extractor<'h> {
         &self,
         archive: &'a Archive<'_>,
         root: &Path,
-    ) -> Result<(Selection<'a>, LinkTargets), Error> {
+    ) -> Result<(Selection<'a>, LinkTargets)> {
         let mut selection = self.select(archive, Purpose::Extract)?;
         let targets = LinkTargets::read(archive, &selection.symlinks, &self.cancel)?;
         selection.symlinks.retain(|link| targets.of(link).is_some());
@@ -267,7 +264,7 @@ impl<'h> Extractor<'h> {
     }
 
     /// Decompresses the selected entries and checks them without writing anything.
-    pub fn verify(&self, archive: &Archive<'_>) -> Result<ExtractSummary, Error> {
+    pub fn verify(&self, archive: &Archive<'_>) -> Result<ExtractSummary> {
         let started = Instant::now();
         let mut selection = self.select(archive, Purpose::Verify)?;
         let symlinks = std::mem::take(&mut selection.symlinks);
@@ -282,11 +279,7 @@ impl<'h> Extractor<'h> {
         })
     }
 
-    fn select<'a>(
-        &self,
-        archive: &'a Archive<'_>,
-        purpose: Purpose,
-    ) -> Result<Selection<'a>, Error> {
+    fn select<'a>(&self, archive: &'a Archive<'_>, purpose: Purpose) -> Result<Selection<'a>> {
         let selection = Selection::of(archive, &self.filter, purpose)?;
         let entries =
             selection.files.len() + selection.symlinks.len() + selection.directories.len();
@@ -304,7 +297,7 @@ impl<'h> Extractor<'h> {
         archive: &Archive<'_>,
         selection: &Selection<'_>,
         target: &Target,
-    ) -> Result<ExtractSummary, Error> {
+    ) -> Result<ExtractSummary> {
         let plan = Plan::for_files(
             archive,
             &selection.files,
@@ -363,7 +356,7 @@ fn work(shared: &Shared<'_, '_>) {
     });
 }
 
-fn refuse_above(counted: Counted, actual: u64, limit: Option<u64>) -> Result<(), Error> {
+fn refuse_above(counted: Counted, actual: u64, limit: Option<u64>) -> Result<()> {
     match limit {
         Some(limit) if actual > limit => Err(Error::LimitExceeded {
             counted,
@@ -374,7 +367,7 @@ fn refuse_above(counted: Counted, actual: u64, limit: Option<u64>) -> Result<(),
     }
 }
 
-fn create_folders(root: &Path, folders: &[&str]) -> Result<(), Error> {
+fn create_folders(root: &Path, folders: &[&str]) -> Result<()> {
     for folder in folders {
         let path = root.join(folder);
         match fs::create_dir(&path) {

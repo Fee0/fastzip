@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
-use super::{
-    ArchiveOffset, ClaimedDirectory, ClaimedEntry, FormatError, LOCAL_HEADER_FIXED_LEN, Method,
-};
+use super::{ArchiveOffset, ClaimedDirectory, ClaimedEntry, LOCAL_HEADER_FIXED_LEN, Method};
+use crate::FormatError;
 
 const LARGEST_DEFLATE_RATIO: u64 = 1032;
 

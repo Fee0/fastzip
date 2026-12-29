@@ -1,6 +1,7 @@
 use super::bytes::{Cursor, PutLittleEndian};
 use super::zip64::{VERSION_ZIP64, ZipField32, entry_count_field, is_escaped_u16, is_escaped_u32};
-use super::{ArchiveOffset, ClaimedEntry, FormatError};
+use super::{ArchiveOffset, ClaimedEntry};
+use crate::FormatError;
 
 const END_SIGNATURE: u32 = 0x0605_4B50;
 const END_LEN: usize = 22;

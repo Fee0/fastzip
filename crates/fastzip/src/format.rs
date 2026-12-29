@@ -28,21 +28,3 @@ pub(crate) use index::{
 pub(crate) use name::EntryName;
 pub(crate) use quantities::{ArchiveOffset, BlockSize, CompressedLen, UncompressedLen};
 pub(crate) use timestamp::Timestamp;
-
-/// Why a file is not a valid ZIP archive.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[non_exhaustive]
-pub enum FormatError {
-    #[error("this is not a zip archive")]
-    NotAZip,
-    #[error("the archive ends too early")]
-    Truncated,
-    #[error("the archive's file list is damaged")]
-    DamagedDirectory,
-    #[error("a file's header is missing")]
-    MissingLocalHeader,
-    #[error("'{0}' overlaps with other data in the archive")]
-    OverlappingEntries(String),
-    #[error("'{0}' claims a size its data cannot have")]
-    ImpossibleSize(String),
-}

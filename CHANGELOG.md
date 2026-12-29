@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- New type `fastzip::Result<T>`, which all fallible functions of the library return.
 - On Windows, old dates are no longer up to an hour off. In Central Europe, this affected dates before 1996.
 - Entries dated within the hour that is skipped when clocks go forward now have a date.
 

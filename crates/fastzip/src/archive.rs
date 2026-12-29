@@ -21,7 +21,7 @@ use crate::format::{
     index_len_from_footer, locate_directory, parse_directory,
 };
 use crate::storage::{PositionalFile, independent_handle};
-use crate::{EntryKind, Error, ExtractSummary, Extractor, FormatError, Method};
+use crate::{EntryKind, Error, ExtractSummary, Extractor, FormatError, Method, Result};
 
 const LARGEST_IDLE_BUFFER_BYTES: usize = 1 << 20;
 pub(crate) const LONGEST_CHUNK_BYTES: usize = 1 << 20;
@@ -34,7 +34,7 @@ pub(crate) enum Source<'a> {
 }
 
 impl Source<'_> {
-    fn len(&self) -> Result<u64, Error> {
+    fn len(&self) -> Result<u64> {
         match self {
             Self::Memory(bytes) => Ok(bytes.len() as u64),
             Self::File { file, path } => file
@@ -44,12 +44,7 @@ impl Source<'_> {
         }
     }
 
-    fn read<'b>(
-        &'b self,
-        start: u64,
-        len: usize,
-        buffer: &'b mut Vec<u8>,
-    ) -> Result<&'b [u8], Error> {
+    fn read<'b>(&'b self, start: u64, len: usize, buffer: &'b mut Vec<u8>) -> Result<&'b [u8]> {
         match self {
             Self::Memory(bytes) => {
                 let start = usize::try_from(start).map_err(|_| FormatError::Truncated)?;
@@ -74,7 +69,7 @@ fn read_file<'b>(
     start: u64,
     len: usize,
     buffer: &'b mut Vec<u8>,
-) -> Result<&'b [u8], Error> {
+) -> Result<&'b [u8]> {
     if buffer.len() < len {
         *buffer = vec![0; len];
     }
@@ -153,7 +148,7 @@ impl Entry {
         self.0.claimed().header_offset
     }
 
-    pub(crate) fn refuse_unsupported(&self) -> Result<(), Error> {
+    pub(crate) fn refuse_unsupported(&self) -> Result<()> {
         if self.is_encrypted() {
             return Err(Error::Encrypted(self.name().to_owned()));
         }
@@ -173,7 +168,7 @@ impl Entry {
         }
     }
 
-    pub(crate) fn content_start(&self, local_header: &[u8]) -> Result<ArchiveOffset, Error> {
+    pub(crate) fn content_start(&self, local_header: &[u8]) -> Result<ArchiveOffset> {
         let start = self
             .header_offset()
             .after(content_start_in_local_entry(local_header)? as u64);
@@ -214,7 +209,7 @@ impl fmt::Debug for Archive<'_> {
 
 impl Archive<'static> {
     /// Opens an archive and reads its list of entries, but no content yet.
-    pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
         let file = File::open(&path).during(Action::Read, &path)?;
         Self::from_source(Source::File { file, path })
@@ -223,11 +218,11 @@ impl Archive<'static> {
 
 impl<'a> Archive<'a> {
     /// Opens an archive that is already in memory.
-    pub fn from_bytes(bytes: impl Into<Cow<'a, [u8]>>) -> Result<Self, Error> {
+    pub fn from_bytes(bytes: impl Into<Cow<'a, [u8]>>) -> Result<Self> {
         Self::from_source(Source::Memory(bytes.into()))
     }
 
-    fn from_source(source: Source<'a>) -> Result<Self, Error> {
+    fn from_source(source: Source<'a>) -> Result<Self> {
         let mut buffer = Vec::new();
         let len = source.len()?;
         let tail_len = len.min(LONGEST_ARCHIVE_END as u64);
@@ -284,7 +279,7 @@ impl<'a> Archive<'a> {
     }
 
     /// Reads one entry into memory. For many entries, [`reader`](Self::reader) is faster.
-    pub fn read(&self, name: &str) -> Result<Vec<u8>, Error> {
+    pub fn read(&self, name: &str) -> Result<Vec<u8>> {
         let entry = self
             .entry(name)
             .ok_or_else(|| Error::NoSuchEntry(name.to_owned()))?;
@@ -315,7 +310,7 @@ impl<'a> Archive<'a> {
     }
 
     /// Checks all entries for damage without writing anything.
-    pub fn verify(&self) -> Result<ExtractSummary, Error> {
+    pub fn verify(&self) -> Result<ExtractSummary> {
         Extractor::new().verify(self)
     }
 
@@ -360,8 +355,8 @@ impl ArchiveView<'_> {
         longest_chunk: usize,
         compressed: &mut Vec<u8>,
         decompressor: &mut D,
-        mut emit: impl FnMut(u64, &[u8]) -> Result<(), Error>,
-    ) -> Result<(), Error> {
+        mut emit: impl FnMut(u64, &[u8]) -> Result<()>,
+    ) -> Result<()> {
         let mut next = self.content_start(entry, compressed)?;
         let end = next.after(entry.compressed_size());
         let mut done_len = 0;
@@ -394,8 +389,8 @@ impl ArchiveView<'_> {
         &self,
         entry: &Entry,
         buffer: &mut Vec<u8>,
-        mut emit: impl FnMut(&[u8]) -> Result<(), Error>,
-    ) -> Result<(), Error> {
+        mut emit: impl FnMut(&[u8]) -> Result<()>,
+    ) -> Result<()> {
         let mut next = self.content_start(entry, buffer)?;
         let end = next.after(entry.compressed_size());
         while next < end {
@@ -411,7 +406,7 @@ impl ArchiveView<'_> {
         start: ArchiveOffset,
         len: usize,
         buffer: &'b mut Vec<u8>,
-    ) -> Result<&'b [u8], Error> {
+    ) -> Result<&'b [u8]> {
         let start = start.0 + self.archive.bytes_before_archive;
         match (&self.archive.source, &self.handle) {
             (Source::File { path, .. }, Some(handle)) => {
@@ -425,7 +420,7 @@ impl ArchiveView<'_> {
         &self,
         entry: &Entry,
         buffer: &mut Vec<u8>,
-    ) -> Result<ArchiveOffset, Error> {
+    ) -> Result<ArchiveOffset> {
         let header = self.read_at(entry.header_offset(), LOCAL_HEADER_FIXED_LEN, buffer)?;
         entry.content_start(header)
     }
@@ -434,7 +429,7 @@ impl ArchiveView<'_> {
         &'b self,
         entry: &Entry,
         buffer: &'b mut Vec<u8>,
-    ) -> Result<&'b [u8], Error> {
+    ) -> Result<&'b [u8]> {
         let len = usize::try_from(entry.compressed_size()).map_err(|_| FormatError::Truncated)?;
         let start = self.content_start(entry, buffer)?;
         self.read_at(start, len, buffer)
@@ -445,7 +440,7 @@ fn read_index(
     source: &Source<'_>,
     directory: &DirectoryLocation,
     entries: &[CheckedEntry],
-) -> Result<Option<VerifiedIndex>, Error> {
+) -> Result<Option<VerifiedIndex>> {
     let Some(footer_start) = directory
         .start_in_archive()
         .0
@@ -515,7 +510,7 @@ impl fmt::Debug for ArchiveReader<'_> {
 
 impl ArchiveReader<'_> {
     /// Reads an entry into the internal buffer and verifies its checksum.
-    pub fn read(&mut self, entry: &Entry) -> Result<&[u8], Error> {
+    pub fn read(&mut self, entry: &Entry) -> Result<&[u8]> {
         entry.refuse_unsupported()?;
         let scratch = &mut **self.scratch;
         let compressed = self.view.read_content(entry, &mut scratch.compressed)?;
@@ -530,7 +525,7 @@ impl ArchiveReader<'_> {
     /// Writes the content of an entry to `output` piece by piece.
     ///
     /// The checksum is only known at the end, so `output` may hold damaged data if this fails.
-    pub fn read_to(&mut self, entry: &Entry, output: &mut impl Write) -> Result<(), Error> {
+    pub fn read_to(&mut self, entry: &Entry, output: &mut impl Write) -> Result<()> {
         entry.refuse_unsupported()?;
         let scratch = &mut **self.scratch;
         let mut checksum = Crc32::default();
@@ -570,7 +565,7 @@ impl Drop for ArchiveReader<'_> {
     }
 }
 
-fn refuse_impossible_allocation(len: usize, name: &str) -> Result<(), Error> {
+fn refuse_impossible_allocation(len: usize, name: &str) -> Result<()> {
     let mut trial = Vec::<u8>::new();
     let outcome = trial.try_reserve_exact(len);
     std::hint::black_box(&trial);
@@ -582,7 +577,7 @@ pub(crate) fn decode<'b, D: BlockDecompressor>(
     compressed: &'b [u8],
     decompressor: &mut D,
     buffer: &'b mut Vec<u8>,
-) -> Result<&'b [u8], Error> {
+) -> Result<&'b [u8]> {
     let content = match entry.method() {
         Method::Deflated => {
             let len = usize::try_from(entry.size()).map_err(|_| FormatError::Truncated)?;

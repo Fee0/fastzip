@@ -9,13 +9,13 @@ use super::large_write::{FinishedBlock, IsPiece, LargeFileWriting};
 use super::plan::{Plan, SelectedFile, WorkUnit};
 use super::split_worker::{ConfirmedPiece, write_follow_up};
 use super::target::{Outcome, Target};
-use crate::Error;
 use crate::archive::{Archive, ArchiveView, Entry, LONGEST_CHUNK_BYTES, decode};
 use crate::codec::{BlockDecompressor, BlockPosition};
 use crate::engine::WorkQueue;
 use crate::format::{ArchiveOffset, BlockRecord, BlockSize, UncompressedLen};
 use crate::progress::Progress;
 use crate::resume::Filler;
+use crate::{Error, Result};
 
 const WAITING_CHUNKS_PER_THREAD: usize = 4;
 
@@ -131,7 +131,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         }
     }
 
-    pub(super) fn extract(&mut self, unit: &WorkUnit) -> Result<(), Error> {
+    pub(super) fn extract(&mut self, unit: &WorkUnit) -> Result<()> {
         match unit {
             WorkUnit::Batch(files) => self.extract_batch(&self.shared.files[files.clone()]),
             WorkUnit::IndexedBlock {
@@ -148,7 +148,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         }
     }
 
-    fn extract_batch(&mut self, files: &'r [SelectedFile<'r>]) -> Result<(), Error> {
+    fn extract_batch(&mut self, files: &'r [SelectedFile<'r>]) -> Result<()> {
         let (Some(first), Some(last)) = (files.first(), files.last()) else {
             return Ok(());
         };
@@ -186,7 +186,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         Ok(())
     }
 
-    pub(super) fn content_start(&mut self, large_file: usize) -> Result<ArchiveOffset, Error> {
+    pub(super) fn content_start(&mut self, large_file: usize) -> Result<ArchiveOffset> {
         let large = &self.shared.plan.large_files[large_file];
         if let Some(&start) = large.content_start.get() {
             return Ok(start);
@@ -202,7 +202,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         block: u64,
         start_in_content: u64,
         record: BlockRecord,
-    ) -> Result<(), Error> {
+    ) -> Result<()> {
         let shared = self.shared;
         let entry = shared.large_file(large_file).entry;
         let block_size = shared.archive.index().block_size;
@@ -236,7 +236,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         writing.write_block(place, offset, content, checksum)
     }
 
-    fn extract_stored_block(&mut self, large_file: usize, block: u64) -> Result<(), Error> {
+    fn extract_stored_block(&mut self, large_file: usize, block: u64) -> Result<()> {
         let shared = self.shared;
         let file = shared.large_file(large_file);
         let offset = BlockSize::STORED_COPY.start_of(block);
@@ -249,7 +249,7 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         writing.write_block(place, offset, content, checksum)
     }
 
-    fn extract_stream(&mut self, large_file: usize) -> Result<(), Error> {
+    fn extract_stream(&mut self, large_file: usize) -> Result<()> {
         let shared = self.shared;
         let entry = shared.large_file(large_file).entry;
         let writing = shared.writing(large_file);
@@ -283,12 +283,12 @@ impl<'r, 'c, D: BlockDecompressor> Worker<'r, 'c, D> {
         Ok(())
     }
 
-    pub(super) fn write(&mut self, follow_up: FollowUp) -> Result<(), Error> {
+    pub(super) fn write(&mut self, follow_up: FollowUp) -> Result<()> {
         write_follow_up(self.shared, follow_up, &mut self.filler)
     }
 }
 
-fn content_within<'b>(span: &'b [u8], entry: &Entry) -> Result<Option<&'b [u8]>, Error> {
+fn content_within<'b>(span: &'b [u8], entry: &Entry) -> Result<Option<&'b [u8]>> {
     let start = (entry.content_start(span)?.0 - entry.header_offset().0) as usize;
     Ok(span.get(start..start + entry.compressed_size() as usize))
 }

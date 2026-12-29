@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 use std::sync::{Condvar, Mutex, MutexGuard};
 
 use crate::sync::IgnorePoison;
-use crate::{CancelToken, Error};
+use crate::{CancelToken, Error, Result};
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct QueueLimits {
@@ -76,7 +76,7 @@ impl<'c, F> WorkQueue<'c, F> {
         self.state.lock().ignore_poison()
     }
 
-    pub(crate) fn run_jobs(&self, mut run: impl FnMut(Job<F>) -> Result<(), Error>) {
+    pub(crate) fn run_jobs(&self, mut run: impl FnMut(Job<F>) -> Result<()>) {
         while let Some((job, _running)) = self.next_job() {
             if let Err(error) = run(job) {
                 self.fail(error);
@@ -152,7 +152,7 @@ impl<'c, F> WorkQueue<'c, F> {
         self.cancel.is_cancelled() || self.lock().is_stopped
     }
 
-    pub(crate) fn into_result(self) -> Result<(), Error> {
+    pub(crate) fn into_result(self) -> Result<()> {
         let state = self.state.into_inner().ignore_poison();
         state.failure.map_or(Ok(()), Err)
     }

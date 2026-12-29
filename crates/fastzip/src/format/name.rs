@@ -1,6 +1,6 @@
 use std::path::{Component, Path};
 
-use crate::Error;
+use crate::{Error, Result};
 
 const MAX_NAME_LEN: usize = u16::MAX as usize;
 const FIRST_NON_ASCII: u8 = 0x80;
@@ -18,7 +18,7 @@ const CP437_UPPER_HALF: [char; 128] = [
 pub(crate) struct EntryName(String);
 
 impl EntryName {
-    pub(crate) fn from_relative_path(path: &Path) -> Result<Self, Error> {
+    pub(crate) fn from_relative_path(path: &Path) -> Result<Self> {
         let mut name = String::new();
         for component in path.components() {
             let Component::Normal(part) = component else {
@@ -35,18 +35,18 @@ impl EntryName {
         Self::checked(name)
     }
 
-    pub(crate) fn from_user(name: &str) -> Result<Self, Error> {
+    pub(crate) fn from_user(name: &str) -> Result<Self> {
         Self::from_relative_path(Path::new(name))
     }
 
-    pub(crate) fn child_of(folder: Option<&Self>, file_name: &str) -> Result<Self, Error> {
+    pub(crate) fn child_of(folder: Option<&Self>, file_name: &str) -> Result<Self> {
         Self::checked(match folder {
             Some(folder) => format!("{}/{file_name}", folder.0),
             None => file_name.to_owned(),
         })
     }
 
-    fn checked(name: String) -> Result<Self, Error> {
+    fn checked(name: String) -> Result<Self> {
         if name.is_empty() || name.len() >= MAX_NAME_LEN {
             return Err(Error::UnsupportedName(name));
         }
