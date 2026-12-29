@@ -96,7 +96,7 @@ cargo run --release -p fastzip-gui
 
 - Only stored and Deflate entries, the two common ZIP methods. No encryption.
 - Modification times are restored only on request (`--timestamps`), because that is slower with many small files.
-- The library and the command-line tool are tested on Windows and Linux. macOS is untested.
+- Tests run on Windows, Linux and macOS, but speed has not been measured on macOS yet.
 - Version 0.1, not on crates.io yet. The API may still change.
 
 ## Development
