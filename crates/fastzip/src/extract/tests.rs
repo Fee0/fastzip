@@ -1022,6 +1022,10 @@ fn a_panic_while_filling_in_a_piece_does_not_leave_later_parts_waiting() {
         });
         assert!(first.join().is_err());
         let released = wait_until_released.recv_timeout(std::time::Duration::from_secs(20));
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a hanging thread would keep the scope and the test from ever ending"
+        )]
         if released.is_err() {
             std::process::abort();
         }

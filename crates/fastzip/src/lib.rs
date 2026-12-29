@@ -18,6 +18,13 @@
 //! [`compress`] and [`extract`] do the same with default settings in one call.
 //! [`Archive`] lists entries and reads them into memory.
 
+#![deny(
+    clippy::dbg_macro,
+    clippy::disallowed_methods,
+    clippy::print_stderr,
+    clippy::print_stdout
+)]
+
 mod archive;
 mod buffers;
 mod checksum;

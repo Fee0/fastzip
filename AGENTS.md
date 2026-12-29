@@ -20,6 +20,7 @@ A parallel ZIP library and command-line tool in pure Rust. Goal: the fastest on 
 
 - `crates/fastzip` is the library: ZIP format, compression, scheduling and file I/O.
   - It never prints, parses arguments, reads environment variables or exits the process.
+  - Clippy enforces this through `crates/fastzip/clippy.toml` and the lints in `lib.rs`.
   - It returns typed errors, and reports progress and accepts cancellation through its API.
 - `crates/fastzip-cli` is a thin binary: arguments, output, progress display, Ctrl+C and exit codes.
   - It contains no ZIP or compression logic. If another program could use it, it belongs in the core.

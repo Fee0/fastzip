@@ -1,0 +1,12 @@
+disallowed-methods = [
+    { path = "std::env::args", reason = "only the programs read arguments" },
+    { path = "std::env::args_os", reason = "only the programs read arguments" },
+    { path = "std::env::var", reason = "the library takes settings through its API" },
+    { path = "std::env::var_os", reason = "the library takes settings through its API" },
+    { path = "std::env::vars", reason = "the library takes settings through its API" },
+    { path = "std::env::vars_os", reason = "the library takes settings through its API" },
+    { path = "std::env::set_var", reason = "the library must not change its host program" },
+    { path = "std::env::remove_var", reason = "the library must not change its host program" },
+    { path = "std::process::exit", reason = "the library returns errors" },
+    { path = "std::process::abort", reason = "the library returns errors" },
+]
