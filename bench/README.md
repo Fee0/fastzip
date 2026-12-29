@@ -15,6 +15,7 @@ More scripts, all for fastzip itself:
 | `compare.py` | fastzip and its best rival libraries, taking turns in random order; the fairest speed comparison |
 | `duel.py <set> <rounds> [minutes] [library:variant,...]` | unzipping to disk against `piz` and `ripzip`, or the named libraries, over many paired rounds, with an interval |
 | `versions.py <folder> <rounds> <old.exe> <new.exe>` | two builds of fastzip, unzipping large files to disk, over paired rounds |
+| `cores.py [rounds] [sets] [ops]` | fastzip and a rival limited to fewer processor cores (Windows) |
 | `tools.py <zipflare.exe>` | whole programs: fastzip, Zipflare and 7-Zip |
 | `levels.py <zipflare.exe>` | speed and size at the fastest, default and smallest level |
 | `linux.sh` | fastzip and pigz on Linux |
@@ -81,7 +82,9 @@ Archives for the unzip tests are written by Python's `zipfile` at level 6, excep
   stored `enwik8` 1.27x (1.17 to 1.33) and 1.39x (1.29 to 1.44). Peak memory is about 10 MB higher. Four large files at once were slower
   in order (0.93x), and medium files and Linux did not gain, so those keep writing blocks as they finish.
 - **One large file from another program** is unpacked by several threads (`results/split-windows.txt`, `results/split-linux.txt`), if its
-  stream is at least 16 MB, holds over half of the compressed bytes, has a ratio of 1.25 to 16, and 6 or more threads are available.
+  stream is at least 16 MB, holds over half of the compressed bytes, has a ratio of 1.25 to 16, and there are 6 or more threads,
+  or 4 on at least 4 real cores (not on macOS). With 4 threads, unzipping `database` to disk on Windows got 1.29x faster on 4 real cores (95% interval 1.28 to 1.31)
+  and stayed the same on 2 cores with 4 threads, where splitting would cost 15%. On Linux with 4 real cores: 1.04x to disk, within noise, and 1.15x when checking.
   Unpacking to disk with 16 threads, Windows and Linux: 418 MB file 1.69x and 1.56x, `enwik8` 1.32x and 1.40x, 268 MB of logs 1.91x and 1.05x,
   `mozilla` 1.23x and 1.24x. Checking without writing: 418 MB file 2.2x and 2.6x, `enwik8` 1.6x and 1.9x. A 4.6 GB file on Windows takes 2.1 s
   instead of 4.4 s. Peak memory for a 379 MB file with 16 threads is about 90 MB when writing and 150 MB when checking.

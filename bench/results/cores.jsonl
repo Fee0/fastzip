@@ -1,0 +1,288 @@
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.7178695, 1.6766965, 1.5765072]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.6051005, 0.5877078, 0.604403]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.7413581, 0.7107336, 0.7667262]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.6524022, 0.7239779, 0.6343853]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [0.9239192, 0.9902875, 0.9399138]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.6190562, 0.6685238, 0.6343675]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.5590757, 0.5723706, 0.6208697]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 1, "threads": 1, "times": [2.9899778, 3.0420387, 2.9830949]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.7737914, 0.7119026, 0.7270745]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.6475075, 0.6326391, 0.6561567]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.6476923, 1.4905455, 1.548369]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.6477005, 0.639313, 0.6423631]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 8, "threads": 16, "times": [0.9375584, 0.8687447, 1.2826992]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.5927211, 0.6580674, 0.7118056]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 2, "threads": 4, "times": [1.8716378, 1.6519829000000001, 1.2113852999999999]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 4, "threads": 8, "times": [1.0062735, 1.3179121, 1.3847559]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 4, "threads": 8, "times": [1.3118452999999999, 0.9021428, 0.945405]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.9337347, 0.69191, 0.5891412]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.7019972, 0.7100283, 0.6849527]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 2, "threads": 4, "times": [1.9077144000000001, 1.9494753999999999, 1.6072033000000001]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.5713915, 0.6123191, 0.6493971]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.5091771, 1.5177546, 1.521138]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 1, "threads": 1, "times": [2.7277836, 2.7709683, 2.7043971]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 8, "threads": 16, "times": [1.1395818, 0.8598932, 0.7046414]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.7807733, 0.6392479, 0.5813709]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.6569298, 0.73127, 0.6796444]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.4486634999999999, 1.5414953, 1.43407]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.5724984, 0.5962981, 0.640883]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [0.8835947, 0.8423876, 0.9131609]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.719107, 0.6129, 0.6463155]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.5975761, 0.5784742, 0.5658007]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.6971626, 0.635326, 0.6233247]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.4961803, 1.9025883000000001, 1.5251805]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 2, "threads": 4, "times": [1.8438385, 1.1918059, 1.5897061]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.5440817, 0.5818057, 0.5646782]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.5728879, 0.6468347, 0.620721]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.5404597, 1.5467663, 1.5638643]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 8, "threads": 16, "times": [0.8716505, 0.8320131, 1.0706974]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.5806129, 0.6058703, 0.6130914]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [0.8590643, 0.8542133, 0.8533368]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.6601185, 0.6160218, 0.6039353]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.7105207, 0.7039438, 0.6863125]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 4, "threads": 8, "times": [1.0601753, 1.0845142, 0.9016874]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "rival", "lib": "ripzip", "cores": 1, "threads": 1, "times": [3.2130536, 2.8344734000000003, 2.9374248]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.5860079, 0.6727227, 0.5795755]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.579721, 0.6680244, 0.6502828]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.6976147, 0.6891725, 0.7100057]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.5978401, 0.7311561, 0.6588619]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 8, "threads": 16, "times": [2.7752575, 2.6705839, 2.6303879]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.7380375, 0.7470919, 0.7449612]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.493083, 0.4875732, 0.48364]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [1.1974, 1.2222985, 1.2312769000000001]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [1.4472778, 1.4437122, 1.4572671]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.5353493, 0.556682, 0.5798771]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.6762279, 0.6332736, 0.609395]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [1.1797695, 1.1407598, 1.1825072]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.3297835, 1.3793976, 1.3416342]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [1.1124749, 1.1490307, 1.1221562]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.7508418, 0.7629876, 0.7508239]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 1, "threads": 1, "times": [2.5628666, 2.6073026, 2.5802944]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [3.4775707000000002, 3.4662936, 3.4918181]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.9274436, 0.9196458, 0.9348052]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 2, "threads": 4, "times": [2.6792717, 2.7568563, 2.9932352]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 4, "threads": 8, "times": [2.6482093, 2.6849116, 2.6287718]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [1.1815338, 1.2211316, 1.2117498]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.3282904, 1.3596263, 1.3694244]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [1.0766851, 1.2603131, 1.1453617]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.9300516, 0.9346486, 0.9183404]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.5013665, 0.5157706, 0.5041351]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [3.4490227, 3.4437721, 3.4335519]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 2, "threads": 4, "times": [2.7261337, 2.7258314, 2.7334708]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [1.0951114, 1.1241777, 1.1290168]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 4, "threads": 8, "times": [2.6526253, 2.7394008, 2.770321]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.5954874, 0.6054976, 0.6072123]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.736944, 0.7481809, 0.7455476]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [1.4675982, 1.4752696, 1.4730675]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 8, "threads": 16, "times": [2.587739, 2.6833964, 2.6528725]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.7487898, 0.751688, 0.7480655]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.5475934, 0.5540822, 0.5675059]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 1, "threads": 1, "times": [2.5432021000000002, 2.5750815, 2.546535]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 4, "threads": 8, "times": [2.7984035, 2.6263579999999997, 2.6593386]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.9063329, 0.9018508, 0.904428]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.5351214, 0.5333534, 0.5210482]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 8, "threads": 16, "times": [2.6320399, 2.7101413, 2.6647787]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.309083, 1.3377822, 1.3263498]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [1.4651867, 1.4623265, 1.4627265]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [1.2592976, 1.2163997, 1.2562931]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [3.4835431, 3.4536973, 3.4491075]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [1.2060664, 1.1332335, 1.1471381]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.4932787, 0.4950873, 0.4789399]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.6269814, 0.595811, 0.5922339]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.7356822, 0.7480432, 0.7370125]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.7405613, 0.7415492, 0.7326045]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 2, "threads": 4, "times": [2.5646085, 2.6014917, 2.6227276]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [1.2518932999999999, 1.1161878, 1.0965181]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "database", "who": "rival", "lib": "ripzip", "cores": 1, "threads": 1, "times": [2.4855068, 2.5213276000000002, 2.4834632]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.4178511, 0.4235441, 0.4568465]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 8, "threads": 16, "times": [0.6046761, 0.6923421, 0.5118743]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.4041419, 0.5848656, 0.4171101]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 1, "threads": 1, "times": [2.4021462, 2.2025296, 2.4526254]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.2440171, 1.1561758, 1.3466018]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.2660259, 1.2129813999999999, 1.1749957]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.4123923, 0.5024502, 0.5383739]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.4405599, 0.6840638, 0.4015732]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.450215, 0.4647857, 0.63983]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 4, "threads": 8, "times": [0.6595701, 0.5483387, 0.5557797]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.7381228, 0.571495, 0.4661772]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.5597065, 0.399073, 0.4173064]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [0.7581954, 0.8629913, 0.792657]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.5546837, 0.5769758, 0.5785894]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 2, "threads": 4, "times": [1.0548221, 0.8665743, 1.291583]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.5131256, 0.5047187, 0.5463374]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.4815962, 0.4223444, 0.4321598]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.4269991, 0.4144019, 0.4031991]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 1, "threads": 1, "times": [2.1779965, 2.2222505, 2.0104913]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 8, "threads": 16, "times": [0.5257569, 0.5109031, 0.5043964]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 4, "threads": 8, "times": [0.6538162, 0.517942, 0.7601842]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [3.7087985, 1.0163406, 1.0030185]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.065428, 1.1286551, 1.0448822]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.4518398, 0.4079835, 0.3994699]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.4143192, 0.4388754, 0.4146495]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.566846, 0.4762001, 0.482189]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.4207251, 0.449463, 0.4708986]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [0.6407565, 0.6872902, 0.6636268]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.5104741, 0.386111, 0.3852979]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 2, "threads": 4, "times": [0.9505383, 0.9897188, 0.8026787]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.4003238, 0.4451868, 0.3996893]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.3865216, 0.4099496, 0.4622399]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 4, "threads": 8, "times": [0.6934264, 0.5818286, 0.5211366]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 2, "threads": 4, "times": [1.1468183, 0.8656089, 0.8102283]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.4511253, 0.6065819, 0.431875]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 8, "threads": 16, "times": [0.5911553, 0.6833483, 0.4989004]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.3777246, 0.390043, 0.4400456]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.3855971, 0.386724, 0.4913064]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.4043271, 0.4030344, 0.3958399]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [0.6768399, 0.6678117, 0.6922699]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.450054, 0.4192578, 0.4007928]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.3867298, 0.4474873, 0.4192123]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.4501491, 0.5197914, 0.5472193]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.4293674, 0.4783926, 0.4890404]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.0863365, 1.0570121, 1.0844883]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.1422479, 1.1363055, 1.1662436]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "rival", "lib": "ripzip", "cores": 1, "threads": 1, "times": [2.2817084, 2.2529053, 1.9788315]}
+{"started": "2026-12-29 12:57", "op": "extract", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.5481076, 0.4281549, 0.4504833]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.8217288, 0.7939338, 0.7846577]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [1.4441410000000001, 1.4165729, 1.4053229]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [5.3728914, 5.3807269, 5.3726132]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [2.1931031, 2.1730753, 2.1731739]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.7501063, 0.7904102, 0.7590803]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [1.1528982, 1.1481665, 1.1515201]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 2, "threads": 4, "times": [3.673956, 6.1350185, 6.0924041]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [5.2672276, 5.2619017, 5.3197141]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 1, "threads": 1, "times": [7.6590798, 7.4395318]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.6316599, 0.6217427, 0.6244376]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 4, "threads": 8, "times": [3.2345494, 3.1540065999999998, 3.0881538]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 8, "threads": 16, "times": [3.0707265, 2.9468183, 2.8952089]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [1.4272588, 1.4338085, 1.4335826]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [2.7703847, 2.7055469, 2.7089446]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [2.2129216, 2.2167403, 2.213037]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [1.1481886000000001, 1.1357839, 1.1245724]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.7527501, 0.7456479, 0.7475213]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 2, "threads": 4, "times": [6.5646421, 5.90492, 6.2310258]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [1.1623803, 1.1426587, 1.143521]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 1, "threads": 1, "times": [14.5239069, 7.4287407]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [1.1524981, 1.1534043, 1.1356916]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.623965, 0.6146653, 0.6177471]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [2.1980122, 2.1854327, 2.1703798]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.8082672, 0.7836191, 0.7803626]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [5.8867615, 5.4873059, 5.4725598]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [2.7683831, 2.7485119, 2.9472196]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [1.4361888999999999, 1.4388786, 1.5080154000000001]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [1.42807, 1.415551, 1.4112508]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 8, "threads": 16, "times": [3.1855633, 3.0206154, 2.9585895]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [5.6016309, 5.5283645, 5.5711490999999995]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [2.2447169, 2.2303694, 2.2532971]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 4, "threads": 8, "times": [3.467382, 5.8864262, 3.1374077]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.8102948, 0.8061384, 0.8004161]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 2, "threads": 4, "times": [3.8637188, 6.4815215, 6.3043899]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [1.1644113, 1.1525062, 1.1524984]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 1, "threads": 1, "times": [7.9367588, 7.7393243]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [2.2148868, 2.3028467, 2.2114626]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [5.5487702, 5.5457256, 5.5844916]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.6600954, 0.6433303, 0.6385784]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [1.2203668, 1.1783182, 1.1368301]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [1.4199365, 1.6826393, 1.4279389]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [2.7982842999999997, 2.8604708, 2.8647814]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.8350671, 0.8705644, 0.7765085]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 4, "threads": 8, "times": [5.9824114, 5.8505347, 3.1883995]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [1.4711299, 1.4690732, 1.4882252999999999]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 8, "threads": 16, "times": [3.1661563, 2.9591366, 3.0000365]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [5.803924, 5.8683036, 5.551291]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "mixed", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [2.2466131, 2.3265319, 2.2799643]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 1, "threads": 1, "times": [20.5100904, 20.3667194]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [2.8538599, 2.8907035, 2.9152831]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [2.0641397, 2.0197121, 1.9514396]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [5.6674429, 5.6749233, 5.684471]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [1.9588250999999999, 1.9391604999999998, 1.8357733]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 2, "threads": 4, "times": [20.6010468, 20.1748602]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [13.6984558, 13.7780112]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [13.6058488, 13.5406456]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [1.5957609000000001, 1.4781232, 1.4703431]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [3.4893828, 3.4826587, 3.5004866999999997]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [5.6829768000000005, 5.6728089, 5.6715714]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [3.5390758, 3.4452926, 3.5431714]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [2.85391, 2.8531112, 2.8627085]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 8, "threads": 16, "times": [20.0581904, 19.9380577]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 4, "threads": 8, "times": [20.5708089, 20.2696831]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [6.8388232, 6.959664, 6.8686995]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [3.4916421, 3.4853419, 3.4776403]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [13.5664399, 13.7110704]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [19.2399499, 13.8236554]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 8, "threads": 16, "times": [20.0935058, 20.0025559]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [1.9245301000000001, 1.9529453, 1.9230022]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [3.6480043, 3.4305276, 3.4332001]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 2, "threads": 4, "times": [20.2878861, 20.5150121]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [2.8527017, 2.8547778, 2.857521]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [5.6601059, 5.6723679, 5.7483601]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [2.8513093, 2.8257301, 2.8424236]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [1.8088058999999999, 1.9077730000000002, 1.815329]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [5.646547, 5.677407, 5.684634]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [1.4699393, 1.4825791, 1.472864]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 4, "threads": 8, "times": [20.2869972, 20.4968329]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [6.8525960999999995, 6.8913714, 6.8733436]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 1, "threads": 1, "times": [19.7325527, 20.1040942]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [3.5065323, 3.5031498, 3.5168562]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 1, "threads": 1, "times": [20.0959197, 20.081709]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [1.9421406, 1.9004328, 1.9611624]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [7.0270251, 7.3781151, 7.3931612]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [5.8827212, 5.8403509, 5.7742454]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [3.4803976, 3.6267696000000003, 3.5798107]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [2.8933615, 2.8697713, 2.8766508]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [1.9463466, 1.8867308, 1.8622315]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 2, "threads": 4, "times": [20.122167, 20.1631167]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [5.6845618, 5.7578411, 5.8115177]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [2.9056258, 2.8351159, 2.836682]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [1.494386, 1.4889627, 1.4907038]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 8, "threads": 16, "times": [20.1564398, 20.4550505]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 4, "threads": 8, "times": [20.7167015, 20.4810172]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [14.2896642, 14.3542042]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "database", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [14.1185379, 14.2867516]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.3224057, 0.3020872, 0.3050631, 0.2980512, 0.298502]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 4, "threads": 8, "times": [0.5058722, 0.3855947, 0.4183479, 0.4138459]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.2374015, 0.2228651, 0.2241209, 0.2253457, 0.2220674, 0.2214501, 0.2289304]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.3953681, 0.383456, 0.3761677, 0.3732404]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.5659108, 0.5565366, 0.5602639]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.2222325, 0.1948051, 0.1914002, 0.1929057, 0.1961439, 0.2014162, 0.1933963, 0.2043312]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 1, "threads": 1, "times": [2.2193894, 2.0482928, 2.0222143]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.5525362, 0.5399197, 0.539864]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 2, "threads": 4, "times": [0.8415562, 0.705498, 0.6880636]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 8, "threads": 16, "times": [0.4022134, 0.257879, 0.2426076, 0.2417747, 0.2458295, 0.2384624]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.3952052, 1.4118464, 1.4114871]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.4177228, 0.3862452, 0.3817786, 0.4052531]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.2426843, 0.2267172, 0.2320297, 0.2238911, 0.2281407, 0.2328154, 0.258824]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [0.740824, 0.7349524, 0.7306221]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.3120121, 0.3087117, 0.3056188, 0.3022139, 0.3029393]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.3912596, 1.3830966, 1.3797958000000001]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.3872212, 0.3767176, 0.3726459, 0.3697188]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.4012442, 0.3850135, 0.3938254, 0.3958646]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.2372242, 0.2341499, 0.2406674, 0.2584932, 0.2612866, 0.2576386, 0.2274315]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 1, "threads": 1, "times": [2.2095324, 2.075111, 2.0418983]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [0.7364282, 0.7023226, 0.6936292]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.3872224, 1.3700759, 1.3639765]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.5579646, 0.5460064, 0.5425966]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 4, "threads": 8, "times": [0.5182538, 0.4039787, 0.4049974, 0.4126872]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.3099501, 0.2990283, 0.296165, 0.3067225, 0.2967556]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.327103, 0.3071211, 0.3069016, 0.3061851, 0.3076036]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.4023237, 1.4117736, 1.4235915000000001]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 2, "threads": 4, "times": [0.8207058, 0.7006052, 0.6866572]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 8, "threads": 16, "times": [0.3383924, 0.2836982, 0.2589073, 0.2416535, 0.2593498, 0.2686581]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.5726663, 0.5577198, 0.5553969]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.2565473, 0.2265682, 0.2219662, 0.2241688, 0.2223448, 0.2234639, 0.2222921]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.2111975, 0.1904707, 0.1990246, 0.202656, 0.1943596, 0.1978206, 0.1952818, 0.1957284]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.4293211000000001, 1.4067376, 1.4154523]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 4, "threads": 8, "times": [0.5234107, 0.3775175, 0.3914347, 0.410496]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.3110065, 0.3011793, 0.2988003, 0.2967023, 0.2964723]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 8, "threads": 16, "times": [0.4258138, 0.2717296, 0.2817823, 0.2772709, 0.2652301]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 8, "times": [0.2474974, 0.2313303, 0.2260391, 0.2313325, 0.2259433, 0.2405752, 0.249181]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.5598454, 0.5609601, 0.552637]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 6, "threads": 12, "times": [0.236738, 0.222768, 0.2273236, 0.2248759, 0.2239348, 0.228169, 0.2238643]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 2, "times": [0.7018315, 0.6969982, 0.6936068]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 2, "threads": 4, "times": [0.8224499, 0.6957398, 0.6885426]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 2, "threads": 4, "times": [0.5485892, 0.551515, 0.55086]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 8, "times": [0.3177547, 0.303067, 0.3017922, 0.3193981, 0.3049077]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 8, "threads": 16, "times": [0.2144213, 0.2064902, 0.1972294, 0.1936654, 0.1917297, 0.1933458, 0.1941659, 0.1944617]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.3914683, 0.3775409, 0.3749327, 0.3713364]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "fastzip", "lib": "fastzip", "cores": 1, "threads": 1, "times": [1.3736363, 1.3696914, 1.3566616]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "rival", "lib": "zip[zlib-ng]+rayon", "cores": 1, "threads": 1, "times": [2.2172711, 2.0536536, 2.0236878]}
+{"started": "2026-12-29 12:57", "op": "create", "set": "source", "who": "unaware", "lib": "fastzip", "cores": 4, "threads": 4, "times": [0.4089355, 0.4006997, 0.3873615, 0.4220303]}

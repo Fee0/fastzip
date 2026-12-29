@@ -3,6 +3,12 @@ use harness::*;
 use rayon::prelude::*;
 use std::{num::NonZeroUsize, path::Path};
 
+/// As many threads as fastzip picks itself, unless cores.py asks for a number.
+fn all() -> Threads {
+    let asked = std::env::var("FASTZIP_THREADS").ok().map(|n| n.parse().unwrap());
+    asked.map_or(Threads::Auto, Threads::Exactly)
+}
+
 const ONE: Threads = Threads::Exactly(NonZeroUsize::MIN);
 
 /// Large entries are read piece by piece, small ones at once.
@@ -73,10 +79,10 @@ fn main() {
         ("fastzip[1 thread]", false, Op::Extract(|z, d| extract(z, d, ONE))),
         ("fastzip[1 thread]", false, Op::Create(|d, _, o| create(d, o, ONE))),
         ("fastzip[1 thread, timestamps]", false, Op::Extract(|z, d| extract_timed(z, d, ONE))),
-        ("fastzip[timestamps]", true, Op::Extract(|z, d| extract_timed(z, d, Threads::Auto))),
+        ("fastzip[timestamps]", true, Op::Extract(|z, d| extract_timed(z, d, all()))),
         ("fastzip", true, Op::Read(read_par)),
-        ("fastzip", true, Op::Write(|f| write(f, Threads::Auto))),
-        ("fastzip", true, Op::Extract(|z, d| extract(z, d, Threads::Auto))),
-        ("fastzip", true, Op::Create(|d, _, o| create(d, o, Threads::Auto))),
+        ("fastzip", true, Op::Write(|f| write(f, all()))),
+        ("fastzip", true, Op::Extract(|z, d| extract(z, d, all()))),
+        ("fastzip", true, Op::Create(|d, _, o| create(d, o, all()))),
     ])
 }
