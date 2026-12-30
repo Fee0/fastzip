@@ -179,6 +179,7 @@ impl<'h> Compressor<'h> {
             Some(archive),
             &self.filter,
             &self.cancel,
+            self.threads.count(),
         )?;
         let pending = PendingArchive::beside(archive)?;
         let written =
@@ -208,6 +209,7 @@ impl<'h> Compressor<'h> {
             None,
             &self.filter,
             &self.cancel,
+            self.threads.count(),
         )?;
         let output = StreamOutput::new(writer);
         let written = self.write_archive(&scan, &output)?;

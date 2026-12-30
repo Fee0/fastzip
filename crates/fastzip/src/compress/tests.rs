@@ -260,7 +260,7 @@ fn cancelling_stops_already_while_listing_folders() {
     let token = CancelToken::new();
     token.cancel();
     let inputs = [Input::from(folder.path())];
-    let scan = Scan::of(inputs, None, &NameFilter::default(), &token);
+    let scan = Scan::of(inputs, None, &NameFilter::default(), &token, 1);
     assert!(matches!(scan.err(), Some(Error::Cancelled)));
 }
 
@@ -389,6 +389,29 @@ fn deeply_nested_folders_need_no_deep_stack() {
 }
 
 #[test]
+fn nested_folders_are_found_in_the_same_order_by_any_number_of_threads() {
+    let folder = TempDir::new().unwrap();
+    for (outer, inner) in (0..12).flat_map(|outer| (0..12).map(move |inner| (outer, inner))) {
+        let nested = folder.path().join(format!("{outer}/{inner}/deep"));
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(nested.join("file"), "content").unwrap();
+        fs::write(nested.with_file_name("beside"), "content").unwrap();
+    }
+    let names_found_by = |threads| {
+        let inputs = [Input::renamed(folder.path(), "root")];
+        let filter = NameFilter::default();
+        let scan = Scan::of(inputs, None, &filter, &CancelToken::new(), threads).unwrap();
+        let names = scan.entries.iter().map(|entry| &entry.description.name);
+        names.cloned().collect::<Vec<_>>()
+    };
+    let alone = names_found_by(1);
+    assert_eq!(alone.len(), 1 + 12 + 12 * 12 * 4);
+    for threads in [2, 16] {
+        assert_eq!(names_found_by(threads), alone);
+    }
+}
+
+#[test]
 fn all_blocks_of_a_large_file_share_one_opened_file() {
     let content = vec![0; 3 * MIB];
     let entries = Scan::of(
@@ -396,6 +419,7 @@ fn all_blocks_of_a_large_file_share_one_opened_file() {
         None,
         &NameFilter::default(),
         &CancelToken::new(),
+        1,
     );
     let plan = Plan::for_entries(&entries.unwrap().entries);
     let folder = TempDir::new().unwrap();

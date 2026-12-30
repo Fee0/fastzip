@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Zipping folders with many subfolders is faster, because several of them are searched at once.
+
 ## 0.1.1 (2026-12-29)
 
 **Command-line tool**

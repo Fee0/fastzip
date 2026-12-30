@@ -1,14 +1,18 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fs::{self, DirEntry, Metadata};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use super::input::{Input, InputSource};
+use crate::engine::{Job, QueueLimits, WorkQueue, run_workers};
 use crate::error::{Action, IoContext};
 use crate::filter::NameFilter;
 use crate::format::{
     BlockSize, EntryDescription, EntryKind, EntryName, Timestamp, UncompressedLen,
 };
+use crate::sync::IgnorePoison;
 use crate::{CancelToken, Error, Result, Warning};
 
 const DEFAULT_FILE_PERMISSIONS: u32 = 0o644;
@@ -26,9 +30,17 @@ pub(super) struct ScannedEntry<'a> {
     pub(super) content: Content<'a>,
 }
 
-struct OpenFolder {
+struct Child {
+    path: PathBuf,
+    name: EntryName,
+    metadata: Metadata,
+    folder: Option<usize>,
+}
+
+struct UnlistedFolder {
+    index: usize,
+    path: PathBuf,
     name: Option<EntryName>,
-    children: std::vec::IntoIter<DirEntry>,
 }
 
 #[derive(Default)]
@@ -38,6 +50,7 @@ pub(super) struct Scan<'a> {
     archive: Option<PathBuf>,
     filter: NameFilter,
     cancel: CancelToken,
+    threads: usize,
 }
 
 impl<'a> Scan<'a> {
@@ -46,17 +59,24 @@ impl<'a> Scan<'a> {
         archive: Option<&Path>,
         filter: &NameFilter,
         cancel: &CancelToken,
+        threads: usize,
     ) -> Result<Self> {
         let mut scan = Self {
             archive: archive.and_then(|path| fs::canonicalize(path).ok()),
             filter: filter.clone(),
             cancel: cancel.clone(),
+            threads,
             ..Self::default()
         };
+        let mut input_count = 0;
         for input in inputs {
             scan.add_input(input)?;
+            input_count += 1;
         }
-        scan.refuse_duplicate_names()?;
+        let may_repeat_names = input_count > 1;
+        if may_repeat_names {
+            scan.refuse_duplicate_names()?;
+        }
         Ok(scan)
     }
 
@@ -112,44 +132,90 @@ impl<'a> Scan<'a> {
     }
 
     fn add_content(&mut self, folder: PathBuf, name: Option<EntryName>) -> Result<()> {
-        let mut open_folders = vec![self.list(&folder, name)?];
-        while let Some(open) = open_folders.last_mut() {
-            let Some(child) = open.children.next() else {
+        let mut listed = self.search(UnlistedFolder {
+            index: 0,
+            path: folder,
+            name,
+        })?;
+        let mut open_folders = vec![std::mem::take(&mut listed[0]).into_iter()];
+        while let Some(children) = open_folders.last_mut() {
+            let Some(child) = children.next() else {
                 open_folders.pop();
                 continue;
             };
-            let path = child.path();
-            let file_name = child.file_name();
-            let file_name = file_name
-                .to_str()
-                .ok_or_else(|| Error::UnsupportedName(path.display().to_string()))?;
-            let name = EntryName::child_of(open.name.as_ref(), file_name)?;
-            if self.filter.excludes(name.as_str()) {
-                continue;
-            }
-            let metadata = child.metadata().during(Action::Read, &path)?;
-            if metadata.is_symlink() {
-                self.add_symlink(&path, name, &metadata)?;
-            } else if metadata.is_dir() {
-                self.add_directory(name.clone(), &metadata);
-                open_folders.push(self.list(&path, Some(name))?);
+            if let Some(folder) = child.folder {
+                self.add_directory(child.name, &child.metadata);
+                open_folders.push(std::mem::take(&mut listed[folder]).into_iter());
+            } else if child.metadata.is_symlink() {
+                self.add_symlink(&child.path, child.name, &child.metadata)?;
             } else {
-                self.add_file(path, name, &metadata);
+                self.add_file(child.path, child.name, &child.metadata);
             }
         }
         Ok(())
     }
 
-    fn list(&self, folder: &Path, name: Option<EntryName>) -> Result<OpenFolder> {
+    fn search(&self, root: UnlistedFolder) -> Result<Vec<Vec<Child>>> {
+        let only_follow_ups = QueueLimits {
+            unit_count: 0,
+            max_open_units: 0,
+            max_running_follow_ups: usize::MAX,
+        };
+        let queue = WorkQueue::new(only_follow_ups, &self.cancel);
+        let listed = Mutex::new(vec![Vec::new()]);
+        let list_one = |folder: UnlistedFolder| {
+            let mut children = self.list(&folder.path, folder.name.as_ref())?;
+            let mut listed = listed.lock().ignore_poison();
+            let subfolders = number_subfolders(&mut children, listed.len());
+            listed.extend(subfolders.iter().map(|_| Vec::new()));
+            listed[folder.index] = children;
+            drop(listed);
+            queue.push_follow_ups(subfolders);
+            Ok(())
+        };
+        list_one(root)?;
+        let subfolder_count = listed.lock().ignore_poison().len() - 1;
+        run_workers(self.threads.min(subfolder_count), || {
+            queue.run_jobs(|job| match job {
+                Job::FollowUp(folder) => list_one(folder),
+                Job::Unit(_) => unreachable!("folders are only queued as follow-ups"),
+            });
+        });
+        queue.into_result()?;
+        Ok(listed.into_inner().ignore_poison())
+    }
+
+    fn list(&self, folder: &Path, name: Option<&EntryName>) -> Result<Vec<Child>> {
         self.cancel.check()?;
-        let mut children = fs::read_dir(folder)
-            .and_then(|entries| entries.collect::<Result<Vec<DirEntry>, _>>())
-            .during(Action::List, folder)?;
-        children.sort_by_cached_key(DirEntry::file_name);
-        Ok(OpenFolder {
+        let mut children = Vec::new();
+        for child in fs::read_dir(folder).during(Action::List, folder)? {
+            let child = child.during(Action::List, folder)?;
+            children.extend(self.unless_excluded(&child, name)?);
+        }
+        children.sort_unstable_by(|a, b| a.name.as_str().cmp(b.name.as_str()));
+        Ok(children)
+    }
+
+    fn unless_excluded(
+        &self,
+        child: &DirEntry,
+        folder: Option<&EntryName>,
+    ) -> Result<Option<Child>> {
+        let path = child.path();
+        let name = match path.file_name().and_then(OsStr::to_str) {
+            Some(file_name) => EntryName::child_of(folder, file_name)?,
+            None => return Err(Error::UnsupportedName(path.display().to_string())),
+        };
+        if self.filter.excludes(name.as_str()) {
+            return Ok(None);
+        }
+        let metadata = child.metadata().during(Action::Read, &path)?;
+        Ok(Some(Child {
+            path,
             name,
-            children: children.into_iter(),
-        })
+            metadata,
+            folder: None,
+        }))
     }
 
     fn add_directory(&mut self, name: EntryName, metadata: &Metadata) {
@@ -237,6 +303,21 @@ impl<'a> Scan<'a> {
         }
         Ok(())
     }
+}
+
+fn number_subfolders(children: &mut [Child], first_index: usize) -> Vec<UnlistedFolder> {
+    let subfolders = children.iter_mut().filter(|child| child.metadata.is_dir());
+    subfolders
+        .zip(first_index..)
+        .map(|(child, index)| {
+            child.folder = Some(index);
+            UnlistedFolder {
+                index,
+                path: child.path.clone(),
+                name: Some(child.name.clone()),
+            }
+        })
+        .collect()
 }
 
 fn may_matter_that_listings_are_outdated(listed: &Metadata) -> bool {
