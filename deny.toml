@@ -47,6 +47,7 @@ deny = [
     { crate = "rfd", wrappers = ["fastzip-gui"], reason = "only the desktop app opens dialogs" },
     { crate = "sirocco", wrappers = ["fastzip"], reason = "ZIP and compression logic belongs in the library" },
     { crate = "zip", wrappers = ["fastzip"], reason = "only the tests of the library compare with another ZIP implementation" },
+    { crate = "zmash", wrappers = ["fastzip"], reason = "ZIP and compression logic belongs in the library" },
 ]
 
 [sources]

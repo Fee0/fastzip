@@ -142,7 +142,7 @@ mod tests {
     #[test]
     fn windows_affinity_limits_are_respected_although_the_standard_library_ignores_them() {
         let everything_allowed = process_affinity_mask().unwrap();
-        let one_processor = everything_allowed & everything_allowed.wrapping_neg();
+        let one_processor = everything_allowed.isolate_lowest_one();
 
         allow_processors(one_processor);
         let usable = (usable_processors(), usable_real_cores());

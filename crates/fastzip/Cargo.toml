@@ -20,6 +20,7 @@ jiff.workspace = true
 sirocco.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
+zmash.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 unicode-normalization.workspace = true

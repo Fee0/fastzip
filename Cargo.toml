@@ -7,7 +7,7 @@ exclude = ["bench"]
 [workspace.package]
 version = "0.1.1"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Fee0/fastzip"
 
@@ -70,6 +70,7 @@ windows-sys = { version = "0.61", default-features = false, features = [
     "Win32_System_Threading",
 ] }
 zip = { version = "9", default-features = false, features = ["deflate"] }
+zmash = { version = "=0.0.3", default-features = false }
 
 [workspace.lints.rust]
 missing_debug_implementations = "warn"

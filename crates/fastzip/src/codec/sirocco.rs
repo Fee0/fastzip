@@ -1,50 +1,12 @@
 use sirocco::Format;
-use sirocco::deflate::{Encoder, Flush, Level, compress_bound};
 use sirocco::inflate::Decoder;
 
 use super::{
-    BlockCompressor, BlockDecompressor, BlockPosition, CorruptData, Effort, HISTORY_LEN,
-    StreamDecoder, StreamProgress, StreamRest,
+    BlockDecompressor, BlockPosition, CorruptData, HISTORY_LEN, StreamDecoder, StreamProgress,
+    StreamRest,
 };
 
-const SYNC_FLUSH_LEN: usize = 16;
 const EMPTY_FINAL_BLOCK: [u8; 2] = [0x03, 0x00];
-
-pub(crate) struct SiroccoCompressor {
-    encoder: Encoder,
-}
-
-impl BlockCompressor for SiroccoCompressor {
-    const DEFAULT_LEVEL: u8 = 7;
-
-    fn new(effort: Effort) -> Self {
-        Self {
-            encoder: Encoder::new(Format::Deflate, Level::new(effort.get().min(9))),
-        }
-    }
-
-    fn compress_block(&mut self, input: &[u8], position: BlockPosition, out: &mut Vec<u8>) {
-        let start = out.len();
-        out.resize(
-            start + compress_bound(Format::Deflate, input.len()) + SYNC_FLUSH_LEN,
-            0,
-        );
-        let flush = match position {
-            BlockPosition::Inner => Flush::Sync,
-            BlockPosition::Last => Flush::Finish,
-        };
-        self.encoder.reset();
-        let progress = self.encoder.compress(input, &mut out[start..], flush);
-        let is_complete = !progress.full && progress.consumed == input.len();
-        let compressed_len = progress.output.len();
-        if is_complete {
-            out.truncate(start + compressed_len);
-        } else {
-            out.truncate(start);
-            super::put_stored_block(input, position, out);
-        }
-    }
-}
 
 pub(crate) struct SiroccoDecompressor {
     decoder: Box<Decoder>,

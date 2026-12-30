@@ -3,6 +3,7 @@ pub(crate) mod contract;
 mod incompressible;
 mod sirocco;
 mod stored;
+mod zmash;
 
 use std::num::NonZeroU8;
 
@@ -10,7 +11,7 @@ pub(crate) const HISTORY_LEN: usize = 32 << 10;
 
 pub(crate) use incompressible::{IncompressibleProbe, SAMPLE_LEN_BYTES};
 
-pub(crate) type DefaultCompressor = sirocco::SiroccoCompressor;
+pub(crate) type DefaultCompressor = zmash::ZmashCompressor;
 pub(crate) type DefaultDecompressor = sirocco::SiroccoDecompressor;
 pub(crate) type DefaultStreamDecoder = sirocco::SiroccoStreamDecoder;
 

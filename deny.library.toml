@@ -46,4 +46,5 @@ allow = [
     { crate = "version_check" },
     { crate = "windows-link" },
     { crate = "windows-sys" },
+    { crate = "zmash" },
 ]

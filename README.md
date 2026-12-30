@@ -80,4 +80,4 @@ The downloads are not signed, so Windows and macOS may warn when you first open 
 
 - Only stored and Deflate entries, no encryption.
 - Modification times are restored only with `--timestamps`.
-- Building needs Rust 1.89, or 1.95 for the desktop app.
+- Building needs Rust 1.100 or newer.

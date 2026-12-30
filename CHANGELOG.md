@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Zipping folders with many subfolders is faster, because several of them are searched at once.
+- Zipping is faster at most levels, because a new compressor (`zmash`) replaces the one used so far. ZIPs are smaller at the default level. Level 9 makes the smallest ZIPs, but takes up to 3.5 times as long as before.
+- The bytes of a ZIP can now differ between processors. Its content is the same.
+- Building needs Rust 1.100 or newer.
 
 ## 0.1.1 (2026-12-29)
 

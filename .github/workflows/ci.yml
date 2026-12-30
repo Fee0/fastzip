@@ -83,8 +83,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.89 1.95 --profile minimal
+      - run: rustup toolchain install 1.100 --profile minimal
       - name: Reuse built dependencies (v2.9.3)
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
-      - run: cargo +1.89 check --locked -p fastzip -p fastzip-cli
-      - run: cargo +1.95 check --locked -p fastzip-gui
+      - run: cargo +1.100 check --locked --workspace

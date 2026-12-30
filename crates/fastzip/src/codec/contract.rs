@@ -1,4 +1,5 @@
-use super::sirocco::{SiroccoCompressor, SiroccoDecompressor};
+use super::sirocco::SiroccoDecompressor;
+use super::zmash::ZmashCompressor;
 use super::*;
 use crate::test_support::{random_bytes, repetitive_text};
 
@@ -86,7 +87,7 @@ fn malformed_blocks_are_refused<D: BlockDecompressor>() {
     let input = repetitive_text(50_000);
     let mut inner = Vec::new();
     let mut last = Vec::new();
-    let mut compressor = SiroccoCompressor::new(Effort::FASTEST);
+    let mut compressor = ZmashCompressor::new(Effort::FASTEST);
     compressor.compress_block(&input, BlockPosition::Inner, &mut inner);
     compressor.compress_block(&input, BlockPosition::Last, &mut last);
 
@@ -210,6 +211,6 @@ macro_rules! decompressor_contract {
     };
 }
 
-compressor_contract!(sirocco_compressor, SiroccoCompressor);
+compressor_contract!(zmash_compressor, ZmashCompressor);
 compressor_contract!(store_only_compressor, StoreOnly);
 decompressor_contract!(sirocco_decompressor, SiroccoDecompressor);

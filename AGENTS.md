@@ -38,7 +38,7 @@ A parallel ZIP library and command-line tool in pure Rust. Goal: the fastest on 
 - C libraries are allowed only in `bench/`, as references.
 - The one exception is `fastzip-gui` on Linux, where windows need the system's Wayland or X11 libraries. The core and the CLI stay pure Rust everywhere, and so does the app on Windows and macOS.
 - `cargo deny` enforces these rules and parts of the split above:
-  - `deny.toml` covers the whole project: security advisories, licenses, sources, no C code, versions defined only in the root, and which package may use `clap`, `iced`, `sirocco` and others.
+  - `deny.toml` covers the whole project: security advisories, licenses, sources, no C code, versions defined only in the root, and which package may use `clap`, `iced`, `sirocco`, `zmash` and others.
   - `deny.library.toml` lists every package the library may use, including indirect ones. Add to it only on purpose, never just to make the check pass.
   - Every ignored advisory needs a reason.
 
