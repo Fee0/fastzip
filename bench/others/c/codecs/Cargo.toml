@@ -1,0 +1,11 @@
+[package]
+name = "bench-codecs"
+version = "0.0.0"
+edition = "2021"
+[dependencies]
+harness = { path = "../../../harness" }
+memmap2 = "0.9"
+rawzip = "=0.5.3"
+[build-dependencies]
+cc = "1"
+[workspace]

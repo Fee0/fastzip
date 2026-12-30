@@ -9,4 +9,5 @@
 !/results/build/zip-rs.log
 Cargo.lock
 !/adapters/*/Cargo.lock
+!/others/c/*/Cargo.lock
 __pycache__/

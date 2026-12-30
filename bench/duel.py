@@ -12,7 +12,7 @@ while len(data) < rounds and time.time() < end:
     run.settle()
     r = {}
     for lib, v in random.sample(CASES, len(CASES)):
-        x = run.one(run.B / f"target/release/bench-{lib}.exe", {"variant": v, "mt": True, "op": "extract"}, s)
+        x = run.one(lib, {"variant": v, "mt": True, "op": "extract"}, s)
         if x.get("error"):
             sys.exit(f"{v}: {x['error']}")
         r[v] = x["times"]

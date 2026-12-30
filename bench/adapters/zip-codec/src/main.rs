@@ -35,7 +35,7 @@ fn main() {
         ("zip-codec", false, Op::Read(read)),
         // Tokio runs its file operations on a thread pool: 7 busy threads while extracting.
         ("zip-codec", true, Op::Extract(extract)),
-        ("zip-codec", false, Op::Create(|d, _, o| create(d, o, 1))),
-        ("zip-codec+parallelism(16)", true, Op::Create(|d, _, o| create(d, o, 16))),
+        ("zip-codec", false, Op::CreateFolder(|d, o| create(d, o, 1))),
+        ("zip-codec+parallelism(16)", true, Op::CreateFolder(|d, o| create(d, o, 16))),
     ])
 }

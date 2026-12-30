@@ -77,8 +77,10 @@ pub enum Op {
     Write(fn(&Files) -> Res<Vec<u8>>),
     /// Library's own archive-to-directory function (archive, new directory).
     Extract(fn(&Path, &Path) -> Res),
-    /// Library's own files-on-disk-to-archive function (directory, files, archive).
+    /// Files on disk to an archive (directory, files, archive). Listing the files is part of the time.
     Create(fn(&Path, &Paths, &Path) -> Res),
+    /// The same for libraries that list the files themselves (directory, archive).
+    CreateFolder(fn(&Path, &Path) -> Res),
 }
 
 impl Op {
@@ -87,7 +89,7 @@ impl Op {
             Op::Read(_) | Op::ReadFile(_) => "read",
             Op::Write(_) => "write",
             Op::Extract(_) => "extract",
-            Op::Create(_) => "create",
+            Op::Create(_) | Op::CreateFolder(_) => "create",
         }
     }
 }
@@ -95,22 +97,23 @@ impl Op {
 /// variant name, whether it uses several threads, operation
 pub type Case = (&'static str, bool, Op);
 
-fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
-    let mut v: Vec<_> = fs::read_dir(dir).unwrap().map(|e| e.unwrap()).collect();
-    v.sort_by_key(|e| e.file_name());
-    for e in v {
-        let p = e.path();
+/// Kept lean, because it is part of the time when files are zipped from disk.
+fn walk(dir: &Path, prefix: &str, out: &mut Vec<(String, PathBuf)>) {
+    let mut v: Vec<_> = fs::read_dir(dir).unwrap().map(|e| e.unwrap()).map(|e| (e.file_name().into_string().unwrap(), e)).collect();
+    v.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+    for (name, e) in v {
+        let name = format!("{prefix}{name}");
         if e.file_type().unwrap().is_dir() {
-            walk(root, &p, out);
+            walk(&e.path(), &(name + "/"), out);
         } else {
-            out.push((p.strip_prefix(root).unwrap().to_str().unwrap().replace('\\', "/"), p));
+            out.push((name, e.path()));
         }
     }
 }
 
 fn tree_sum(dir: &Path) -> (u64, u64, usize) {
     let mut v = vec![];
-    walk(dir, dir, &mut v);
+    walk(dir, "", &mut v);
     let mut s = Sink { check: true, ..Default::default() };
     for (_, p) in &v {
         s.entry(&fs::read(p).unwrap());
@@ -153,7 +156,7 @@ fn run(op: &Op, set: &str, corpus: &Path, work: &Path) -> Res<String> {
         }
         Op::Write(f) => {
             let mut v = vec![];
-            walk(&dir, &dir, &mut v);
+            walk(&dir, "", &mut v);
             let files: Vec<_> = v.into_iter().map(|(n, p)| (n, fs::read(p).unwrap())).collect();
             let mut last = vec![];
             let times = sample(|| {
@@ -188,14 +191,22 @@ fn run(op: &Op, set: &str, corpus: &Path, work: &Path) -> Res<String> {
             let (b, s, c) = check.unwrap();
             (times, format!("\"bytes\":{b},\"sum\":{s},\"files\":{c}"))
         }
-        Op::Create(f) => {
+        Op::Create(_) | Op::CreateFolder(_) => {
             let mut v = vec![];
-            walk(&dir, &dir, &mut v);
+            walk(&dir, "", &mut v);
             v.iter().for_each(|(_, p)| drop(fs::read(p).unwrap())); // warm the cache
             let times = sample(|| {
                 let _ = fs::remove_file(&out_zip);
                 let t = Instant::now();
-                f(&dir, &v, &out_zip)?;
+                match op {
+                    Op::Create(f) => {
+                        let mut files = vec![];
+                        walk(&dir, "", &mut files);
+                        f(&dir, &files, &out_zip)?
+                    }
+                    Op::CreateFolder(f) => f(&dir, &out_zip)?,
+                    _ => unreachable!(),
+                }
                 Ok(t.elapsed())
             })?;
             (times, format!("\"zip_bytes\":{}", fs::metadata(&out_zip)?.len()))

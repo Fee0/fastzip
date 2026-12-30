@@ -22,7 +22,7 @@ def measure(who, limit, op, st):
     os.environ["FASTZIP_THREADS"] = os.environ["RAYON_NUM_THREADS"] = str(threads)
     assert K.SetProcessAffinityMask(K.GetCurrentProcess(), LIMITS[limit])  # Child processes inherit it.
     try:
-        return run.one(run.B / f"target/release/bench-{lib}.exe", {"variant": variant, "mt": True, "op": op}, st)
+        return run.one(lib, {"variant": variant, "mt": True, "op": op}, st)
     finally:
         K.SetProcessAffinityMask(K.GetCurrentProcess(), LIMITS[8, 16])
 

@@ -2,22 +2,27 @@
 
 Fast, parallel ZIP compression and extraction in pure Rust: a library, a command-line tool and a desktop app.
 
+- The fastest ZIP library in [our benchmarks](#benchmarks) from disk to disk on all cores, against more than 50 others in 7 languages.
 - Splits large files across all cores, not just many small ones.
 - Reads and writes standard ZIP files, including ZIP64.
 - Safe with untrusted archives: nothing escapes the target folder, and every checksum is verified.
 
 ## Benchmarks
 
-Speed from disk to disk in MB/s, against the fastest other Rust library in each test:
+We tested fastzip against more than 50 ZIP libraries: over 30 for Rust, and 22 for C, Go, Java, .NET, Python and Node.js.
 
-| Test | fastzip | Best other library |
-|---|---:|---:|
-| Unzip a project (4,820 files, 489 MB) | **738** | 504 (`ripzip`) |
-| Unzip a database (1 file, 1,056 MB) | **1,994** | 390 (`ripzip`) |
-| Unzip a jar (25,142 files, 157 MB) | **68** | 53 (`ripzip`) |
-| Zip a project | **780** | 166 (`zip` with zlib-ng) |
-| Zip a database | **697** | 55 (`ripzip`) |
-| Zip a jar | **321** | 265 (`zip`) |
+Speed from disk to disk on all cores, in MB/s:
+
+| Test | fastzip | Best other library | Speedup |
+|---|---:|---:|---:|
+| Unzip a project (4,820 files, 489 MB) | **785** | 528 (`ripzip`, Rust) | **1.5x** |
+| Unzip a database (1 file, 1,056 MB) | **2,018** | 397 (`ripzip`, Rust) | **5.1x** |
+| Unzip a jar (25,142 files, 157 MB) | **71** | 53 (`ripzip`, Rust) | **1.3x** |
+| Zip a project | **786** | 197 (`klauspost/zip`, Go) | **4.0x** |
+| Zip a database | **661** | 72 (`klauspost/zip`, Go) | **9.1x** |
+| Zip a jar | **397** | 255 (`klauspost/zip`, Go) | **1.6x** |
+
+Libraries without their own threading ran in a simple parallel loop. Zipping on a single thread, `zipfile-isal` for Python is up to 4 times as fast, with ZIP files 5 to 11% larger. Intel's compression library ISA-L, with a ZIP writer we built around it, is also faster on a single thread, and at zipping the jar unless fastzip runs at level 1.
 
 8-core Intel i7-7820X, Windows 10. [Method and all results](bench/README.md)
 

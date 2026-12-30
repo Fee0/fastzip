@@ -1,4 +1,4 @@
-use fastzip::{Archive, ArchiveReader, Compressor, Entry, Extractor, Input, Threads, Timestamps};
+use fastzip::{Archive, ArchiveReader, Compressor, Entry, Extractor, Input, Level, Threads, Timestamps};
 use harness::*;
 use rayon::prelude::*;
 use std::{num::NonZeroUsize, path::Path};
@@ -72,17 +72,33 @@ fn create(d: &Path, o: &Path, t: Threads) -> Res {
     Compressor::new().threads(t).compress([d], o)?;
     Ok(())
 }
+/// About as large as ISA-L's archives at its highest level.
+fn fast(t: Threads) -> Compressor<'static> {
+    Compressor::new().threads(t).level(Level::new(1).unwrap())
+}
+fn write_fast(files: &Files, t: Threads) -> Res<Vec<u8>> {
+    let inputs = files.iter().map(|(n, d)| Input::memory(n.as_str(), d.as_slice()));
+    Ok(fast(t).compress_to_writer(inputs, Vec::new())?.1)
+}
+fn create_fast(d: &Path, o: &Path, t: Threads) -> Res {
+    fast(t).compress([d], o)?;
+    Ok(())
+}
 fn main() {
     harness::main(&[
         ("fastzip[1 thread]", false, Op::Read(read)),
         ("fastzip[1 thread]", false, Op::Write(|f| write(f, ONE))),
         ("fastzip[1 thread]", false, Op::Extract(|z, d| extract(z, d, ONE))),
-        ("fastzip[1 thread]", false, Op::Create(|d, _, o| create(d, o, ONE))),
+        ("fastzip[1 thread]", false, Op::CreateFolder(|d, o| create(d, o, ONE))),
         ("fastzip[1 thread, timestamps]", false, Op::Extract(|z, d| extract_timed(z, d, ONE))),
         ("fastzip[timestamps]", true, Op::Extract(|z, d| extract_timed(z, d, all()))),
+        ("fastzip[1 thread, level 1]", false, Op::Write(|f| write_fast(f, ONE))),
+        ("fastzip[1 thread, level 1]", false, Op::CreateFolder(|d, o| create_fast(d, o, ONE))),
+        ("fastzip[level 1]", true, Op::Write(|f| write_fast(f, all()))),
+        ("fastzip[level 1]", true, Op::CreateFolder(|d, o| create_fast(d, o, all()))),
         ("fastzip", true, Op::Read(read_par)),
         ("fastzip", true, Op::Write(|f| write(f, all()))),
         ("fastzip", true, Op::Extract(|z, d| extract(z, d, all()))),
-        ("fastzip", true, Op::Create(|d, _, o| create(d, o, all()))),
+        ("fastzip", true, Op::CreateFolder(|d, o| create(d, o, all()))),
     ])
 }

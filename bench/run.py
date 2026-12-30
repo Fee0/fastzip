@@ -11,6 +11,21 @@ B = pathlib.Path(__file__).parent.resolve()
 CORPUS, WORK, OUT = B / "corpus", B / "work", B / "results" / "results.jsonl"
 MANIFEST = json.loads((CORPUS / "manifest.json").read_text())
 TIMEOUT = 240
+OTHER, BUILT = B / "target" / "other", B / "target"  # Compilers and libraries for others/, and what others/build.sh makes.
+OTHERS = {
+    **{n: [B / "target" / "release" / f"bench-{n}.exe"] for n in ("codecs", "libzip", "minizip-ng", "libarchive", "miniz", "go", "pzip")},
+    "java": ["java", "-Xmx24g", "-cp", f"{BUILT / 'others-java'};{OTHER / 'java' / '*'}", "Bench"],
+    "dotnet": [OTHER / "dotnet" / "dotnet.exe", BUILT / "others-dotnet" / "bin" / "bench-dotnet.dll"],
+    "python": [OTHER / "python" / "Scripts" / "python.exe", B / "others" / "python" / "bench.py"],
+    "node": ["node", "--max-old-space-size=24000", B / "others" / "node" / "bench.mjs"],
+}
+
+def command(lib):
+    """How to start a library's adapter. The Rust ones are programs of their own."""
+    return OTHERS.get(lib) or [B / "target" / "release" / f"bench-{lib}.exe"]
+
+def cases(lib):
+    return [json.loads(l) for l in subprocess.run([*command(lib), "list"], capture_output=True, text=True, check=True).stdout.splitlines()]
 
 def measured(st, op):
     """Some sets are archives without a folder to pack, or that Windows can't unpack faithfully."""
@@ -36,22 +51,22 @@ def settle():
         time.sleep(30)
 
 
-def one(exe, c, st):
+def one(lib, c, st):
     if c["op"] == "extract":
         work = WORK / f"extract{time.time_ns()}"
         work.mkdir(parents=True)
         time.sleep(5)
-        return measure(exe, c, st, work)
+        return measure(lib, c, st, work)
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir()
-    return measure(exe, c, st, WORK)
+    return measure(lib, c, st, WORK)
 
 
-def measure(exe, c, st, work):
+def measure(lib, c, st, work):
     want = MANIFEST[st]
-    r = {"lib": exe.stem.removeprefix("bench-"), **c, "set": st}
+    r = {"lib": lib, **c, "set": st}
     try:
-        p = subprocess.run([exe, "run", c["variant"], c["op"], st, CORPUS, work], capture_output=True, text=True, errors="replace", timeout=TIMEOUT)
+        p = subprocess.run([*command(lib), "run", c["variant"], c["op"], st, CORPUS, work], capture_output=True, text=True, errors="replace", timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return r | {"error": f"timeout {TIMEOUT}s"}
     line = [l for l in p.stdout.splitlines() if l.startswith("@@")]
@@ -79,26 +94,38 @@ if __name__ == "__main__":
     a.add_argument("--only", default="")
     a.add_argument("--variants", default="", help="exact names, separated by commas")
     a.add_argument("--noisy", action="store_true", help="only multi-threaded cases and those with over 20%% spread so far")
+    a.add_argument("--others", action="store_true", help="the libraries in others/ instead; writes results/others.jsonl")
+    a.add_argument("--missing", action="store_true", help="skip what is already in the results")
+    a.add_argument("--top", type=int, help="only the libraries that were fastest so far, this many per operation and thread setting")
     a.add_argument("--seed", type=int, default=0)
     a = a.parse_args()
+    out = OUT.with_name("others.jsonl") if a.others else OUT
+    old = [json.loads(l) for l in open(out)] if a.missing or a.top else []
+    done = {(r["variant"], r["op"], r["set"]) for r in old} if a.missing else set()
+    ranks = {}
+    for r in old:
+        if not r.get("error"):
+            best = max(x["mbps"] for x in old if not x.get("error") and (x["op"], x["mt"], x["set"]) == (r["op"], r["mt"], r["set"]))
+            ranks.setdefault((r["op"], r["mt"]), {}).setdefault(r["variant"], {})[r["set"]] = r["mbps"] / best
+    fastest = {(v, op) for (op, _), x in ranks.items() for v in sorted(x, key=lambda v: -statistics.mean(x[v].values()))[: a.top]} if a.top else None
     noisy = set()
     if a.noisy:
         for r in map(json.loads, open(OUT)):
             if not r.get("error") and (r["mt"] or (max(r["times"]) - min(r["times"])) / r["median"] > 0.2):
                 noisy.add((r["variant"], r["op"], r["set"]))
     jobs = []
-    for d in sorted((B / "adapters").iterdir()):
-        exe = B / "target" / "release" / f"bench-{d.name}.exe"
-        if not exe.exists() or a.only not in d.name:
+    for lib in OTHERS if a.others else sorted(d.name for d in (B / "adapters").iterdir()):
+        if a.only not in lib or not (a.others or command(lib)[0].exists()):
             continue
-        for l in subprocess.run([exe, "list"], capture_output=True, text=True).stdout.splitlines():
-            c = json.loads(l)
+        for c in cases(lib):
             if c["op"] in a.ops.split(",") and (not a.variants or c["variant"] in a.variants.split(",")):
-                jobs += [(exe, c, s) for s in a.sets.split(",") if measured(s, c["op"]) and (not a.noisy or (c["variant"], c["op"], s) in noisy)]
+                jobs += [(lib, c, s) for s in a.sets.split(",") if measured(s, c["op"]) and (not a.noisy or (c["variant"], c["op"], s) in noisy) and (c["variant"], c["op"], s) not in done and (fastest is None or (c["variant"], c["op"]) in fastest)]
     random.Random(a.seed).shuffle(jobs)  # spread slow drifts (heat, background load) over all libraries
-    with open(OUT, "a") as f:
+    with open(out, "a") as f:
+        jobs.sort(key=lambda j: j[1]["op"] == "extract")
+        extracted = 0
         for i, j in enumerate(jobs):
-            if j[1]["op"] == "extract":
+            if j[1]["op"] == "extract" and (extracted := extracted + 1) % 6 == 1:  # Each run has its own folder.
                 settle()
             r = one(*j)
             f.write(json.dumps(r) + "\n")

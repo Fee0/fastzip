@@ -1,0 +1,5 @@
+<Project>
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)../../target/others-dotnet/obj/</BaseIntermediateOutputPath>
+  </PropertyGroup>
+</Project>
