@@ -1,15 +1,15 @@
 one 100 MB text file
-pigz -6                265 MB/s  36562892 bytes
-pigz -9                228 MB/s  36489593 bytes
-fastzip -l 7           567 MB/s  36718848 bytes
-fastzip -l 9           530 MB/s  36610744 bytes
-enwik8 zip     580 MB/s  unzip -t2    1711 MB/s  unzip -t4    2150 MB/s  unzip -t6    2676 MB/s  unzip -t8    2904 MB/s  unzip -t16    2702 MB/s
-silesia zip     774 MB/s  unzip -t2    1884 MB/s  unzip -t4    2690 MB/s  unzip -t6    3470 MB/s  unzip -t8    4303 MB/s  unzip -t16    4782 MB/s
-source zip     671 MB/s  unzip -t2     511 MB/s  unzip -t4     644 MB/s  unzip -t6     760 MB/s  unzip -t8     828 MB/s  unzip -t16    1013 MB/s
-logs zip     867 MB/s  unzip -t2    2782 MB/s  unzip -t4    3267 MB/s  unzip -t6    3571 MB/s  unzip -t8    3547 MB/s  unzip -t16    3198 MB/s
-tiny zip      42 MB/s  unzip -t2      17 MB/s  unzip -t4      19 MB/s  unzip -t6      23 MB/s  unzip -t8      24 MB/s  unzip -t16      22 MB/s
-incompressible zip     638 MB/s  unzip -t2    3663 MB/s  unzip -t4    4065 MB/s  unzip -t6    4217 MB/s  unzip -t8    3932 MB/s  unzip -t16    3120 MB/s
-media zip     656 MB/s  unzip -t2    1864 MB/s  unzip -t4    2188 MB/s  unzip -t6    2625 MB/s  unzip -t8    2900 MB/s  unzip -t16    2280 MB/s
+pigz -6                227 MB/s  36562892 bytes
+pigz -9                184 MB/s  36489593 bytes
+fastzip -l 7           552 MB/s  35713812 bytes
+fastzip -l 9           104 MB/s  35218490 bytes
+enwik8 zip     545 MB/s  unzip -t2    1405 MB/s  unzip -t4    2142 MB/s  unzip -t6    2582 MB/s  unzip -t8    2640 MB/s  unzip -t16    2609 MB/s
+silesia zip     644 MB/s  unzip -t2    1507 MB/s  unzip -t4    2274 MB/s  unzip -t6    3485 MB/s  unzip -t8    4022 MB/s  unzip -t16    3798 MB/s
+source zip     595 MB/s  unzip -t2     377 MB/s  unzip -t4     589 MB/s  unzip -t6     801 MB/s  unzip -t8     961 MB/s  unzip -t16    1050 MB/s
+logs zip     515 MB/s  unzip -t2    2090 MB/s  unzip -t4    2883 MB/s  unzip -t6    3532 MB/s  unzip -t8    3988 MB/s  unzip -t16    3402 MB/s
+tiny zip      54 MB/s  unzip -t2      13 MB/s  unzip -t4      21 MB/s  unzip -t6      24 MB/s  unzip -t8      26 MB/s  unzip -t16      26 MB/s
+incompressible zip     592 MB/s  unzip -t2    3009 MB/s  unzip -t4    3598 MB/s  unzip -t6    4192 MB/s  unzip -t8    4075 MB/s  unzip -t16    3065 MB/s
+media zip     621 MB/s  unzip -t2    1907 MB/s  unzip -t4    2520 MB/s  unzip -t6    2716 MB/s  unzip -t8    2698 MB/s  unzip -t16    1979 MB/s
 libraries, many small files
 tiny    one  fastzip[1 thread]      median   186.4 ms  best   171.2
 tiny    one  zip-codec              median   210.7 ms  best   175.0

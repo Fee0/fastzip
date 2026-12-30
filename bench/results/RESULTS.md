@@ -50,7 +50,7 @@ The "Unzip to disk" tables were measured right after deleting files, which slows
 
 | Library | Geomean | silesia | source | enwik8 | logs | tiny | incompressible | media | Silesia size |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| fastzip[1 thread] | **140** | 91 | 105 | 72 | 132 | 41 | 1073 | 267 | 32.4% |
+| fastzip[1 thread] | **169** | 116 | 116 | 127 | 101 | 67 | 1029 | 333 | 31.3% |
 | zip[zlib-ng] | **49** | 66 | 73 | 58 | 86 | 17 | 42 | 43 | 32.5% |
 | zip | **48** | 66 | 68 | 55 | 78 | 16 | 45 | 46 | 32.5% |
 | arcforge-zip | **48** | 64 | 69 | 56 | 79 | 15 | 43 | 44 | 32.5% |
@@ -71,7 +71,7 @@ The "Unzip to disk" tables were measured right after deleting files, which slows
 
 | Library | Geomean | silesia | source | enwik8 | logs | tiny | incompressible | media | Silesia size |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| fastzip | **600** | 849 | 838 | 644 | 1022 | 167 | 578 | 619 | 32.4% |
+| fastzip | **628** | 751 | 813 | 778 | 731 | 216 | 855 | 599 | 31.3% |
 | ldeflate | **257** | 255 | 292 | 183 | 468 | 111 | 222 | 468 | 32.3% |
 | zip[zlib-ng]+rayon | **138** | 233 | 511 | 55 | 288 | 25 | 198 | 101 | 32.5% |
 | zip+rayon | **130** | 214 | 456 | 54 | 269 | 20 | 206 | 107 | 32.5% |
@@ -118,7 +118,7 @@ The "Unzip to disk" tables were measured right after deleting files, which slows
 
 | Library | Geomean | silesia | source | enwik8 | logs | tiny | incompressible | media | Silesia size |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| fastzip[1 thread] | **100** | 92 | 81 | 68 | 122 | 5.4 | 1154 | 262 | 32.4% |
+| fastzip[1 thread] | **116** | 113 | 83 | 120 | 111 | 4.5 | 1343 | 376 | 31.3% |
 | zip-codec | **36** | 61 | 50 | 51 | 72 | 3.8 | 40 | 41 | 32.5% |
 | zip[zlib-ng] | **35** | 62 | 52 | 52 | 84 | 3.0 | 38 | 42 | 32.5% |
 | arcforge-zip | **35** | 62 | 53 | 55 | 73 | 2.9 | 40 | 44 | 32.5% |
@@ -131,7 +131,7 @@ The "Unzip to disk" tables were measured right after deleting files, which slows
 
 | Library | Geomean | silesia | source | enwik8 | logs | tiny | incompressible | media | Silesia size |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| fastzip | **524** | 797 | 563 | 584 | 916 | 26 | 1314 | 1328 | 32.4% |
+| fastzip | **529** | 712 | 556 | 746 | 725 | 29 | 1561 | 1172 | 31.3% |
 | zip[zlib-ng]+rayon | **115** | 225 | 356 | 54 | 272 | 13 | 194 | 94 | 32.5% |
 | zip+rayon | **110** | 204 | 350 | 53 | 253 | 10 | 197 | 103 | 32.5% |
 | arcforge-zip+rayon | **108** | 215 | 352 | 52 | 254 | 8.8 | 193 | 101 | 32.5% |
@@ -152,7 +152,7 @@ The "Unzip to disk" tables were measured right after deleting files, which slows
 
 ## Noise
 
-Median interquartile range / median over 681 cases: 5%. Widest:
+Median interquartile range / median over 681 cases: 6%. Widest:
 
 - 298% extract fastzip[timestamps] source
 - 283% extract zip+rayon incompressible

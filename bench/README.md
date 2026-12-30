@@ -22,11 +22,11 @@ MB/s of uncompressed data, higher is faster. These are the fastest rivals in eac
 
 | Library | `mixed` | `jar` | `wheel` | `database` |
 |---|---:|---:|---:|---:|
-| fastzip | **757** | **365** | **579** | **667** |
-| `zip[zlib-ng]+rayon` | 155 | 203 | 130 | 52 |
-| `arcforge-zip+rayon` | 152 | 193 | 126 | 52 |
-| `zip+rayon` | 153 | 184 | 127 | 52 |
-| `ripzip` | 146 | 160 | 126 | 55 |
+| fastzip | **891** | **386** | **653** | **926** |
+| `zip[zlib-ng]+rayon` | 152 | 221 | 131 | 52 |
+| `zip+rayon` | 150 | 209 | 123 | 51 |
+| `arcforge-zip+rayon` | 146 | 207 | 125 | 51 |
+| `ripzip` | 147 | 185 | 125 | 54 |
 
 **Unzip in memory**
 
@@ -41,11 +41,11 @@ MB/s of uncompressed data, higher is faster. These are the fastest rivals in eac
 
 | Library | `mixed` | `jar` | `wheel` | `database` |
 |---|---:|---:|---:|---:|
-| fastzip | **780** | **839** | **762** | **686** |
-| `ldeflate` | 302 | 487 | 184 | 235 |
-| `zip[zlib-ng]+rayon` | 168 | 545 | 159 | 54 |
-| `zip+rayon` | 166 | 499 | 155 | 54 |
-| `arcforge-zip+rayon` | 163 | 488 | 155 | 54 |
+| fastzip | **864** | **796** | **772** | **898** |
+| `ldeflate` | 301 | 465 | 179 | 229 |
+| `zip[zlib-ng]+rayon` | 166 | 537 | 154 | 53 |
+| `zip+rayon` | 156 | 482 | 148 | 52 |
+| `arcforge-zip+rayon` | 157 | 480 | 144 | 52 |
 
 ### One thread
 
@@ -63,12 +63,12 @@ MB/s of uncompressed data, higher is faster. These are the fastest rivals in eac
 
 | Library | `mixed` | `jar` | `wheel` | `database` |
 |---|---:|---:|---:|---:|
-| fastzip | **93** | **106** | **93** | **76** |
-| `arcforge-zip` | 70 | 76 | 78 | 56 |
-| `zip` | 71 | 75 | 76 | 56 |
-| `rawzip+flate2[zlib-rs]` | 71 | 71 | 76 | 54 |
-| `zip[zlib-ng]` | 70 | 69 | 74 | 55 |
-| `ldeflate` | 33 | 58 | 31 | 24 |
+| fastzip | **132** | **115** | **118** | **137** |
+| `zip[zlib-ng]` | 71 | 69 | 73 | 54 |
+| `zip` | 68 | 75 | 72 | 53 |
+| `rawzip+flate2[zlib-rs]` | 69 | 72 | 70 | 54 |
+| `arcforge-zip` | 68 | 75 | 69 | 54 |
+| `ldeflate` | 31 | 58 | 30 | 24 |
 
 ## fastzip against other languages
 
@@ -86,11 +86,11 @@ The tables show the fastest of them, measured in turns with fastzip, on Windows 
 | ISA-L, our wrapper | 540 | 52 | 331 | 483 |
 | libdeflate, our wrapper | 441 | 53 | 306 | – |
 | Best ZIP library, any language | 528 (`ripzip`) | 53 (`ripzip`) | 286 (`ripzip`) | 397 (`ripzip`) |
-| **Zip:** fastzip | 786 | 397 | 622 | 661 |
-| fastzip, level 1 | **1,407** | **507** | **1,037** | **1,437** |
-| ISA-L level 1, our wrapper | 594 | 458 | 563 | 274 |
-| ISA-L level 3, our wrapper | 537 | 427 | 479 | 267 |
-| `klauspost/zip`, parallel loop (Go) | 197 | 255 | 190 | 72 |
+| **Zip:** fastzip | 913 | 346 | 672 | 824 |
+| fastzip, level 1 | **2,443** | **502** | **1,330** | **2,601** |
+| ISA-L level 1, our wrapper | 612 | 405 | 558 | 263 |
+| ISA-L level 3, our wrapper | 529 | 360 | 485 | 247 |
+| `klauspost/zip`, parallel loop (Go) | 215 | 228 | 189 | 66 |
 
 **One thread, in memory**
 
@@ -100,17 +100,17 @@ The tables show the fastest of them, measured in turns with fastzip, on Windows 
 | ISA-L, our wrapper | 762 | 467 | 735 | 641 |
 | libdeflate, our wrapper | 754 | 577 | 668 | 610 |
 | System.IO.Compression (.NET) | 558 | 332 | 600 | 445 |
-| **Zip:** fastzip | 79 | 105 | 91 | 72 |
-| fastzip, level 1 | 186 | 169 | 195 | 160 |
-| ISA-L level 1, our wrapper | **433** | **250** | **349** | 306 |
-| `zipfile-isal` (Python) | 211 | 105 | 249 | **310** |
+| **Zip:** fastzip | 135 | 116 | 127 | 139 |
+| fastzip, level 1 | 421 | **376** | **457** | **421** |
+| ISA-L level 1, our wrapper | **438** | 241 | 344 | 323 |
+| `zipfile-isal` (Python) | 268 | – | 267 | 316 |
 
 **ZIP size in MB**
 
 | Library | `mixed` | `jar` | `wheel` | `database` |
 |---|---:|---:|---:|---:|
-| fastzip | 165.2 | 58.8 | 16.2 | 443.6 |
-| fastzip, level 1 | 183.7 | 62.3 | 18.5 | 493.3 |
+| fastzip | 158.6 | 57.7 | 15.6 | 437.1 |
+| fastzip, level 1 | 182.3 | 65.1 | 18.5 | 482.1 |
 | ISA-L level 1 | 184.3 | 61.9 | 18.7 | 509.4 |
 | ISA-L level 3 | 177.7 | 61.2 | 17.9 | 485.2 |
 | `zipfile-isal` | 178.3 | 61.2 | 18.0 | 485.5 |
@@ -119,18 +119,20 @@ The tables show the fastest of them, measured in turns with fastzip, on Windows 
 ## Summary
 
 - **Unzipping, any language:** ahead in 15 of 16 comparisons, on all threads and on one. The exception is `jar` to disk on one thread: 0.93x ISA-L with our wrapper. The four comparisons to disk on one thread include no other Rust library.
-- **Zipping on all threads:** ahead of every ZIP library to disk, and at level 1 also of ISA-L. In memory, `klauspost/zip` in our parallel loop is ahead on `jar` (we reach 0.93x).
+- **Zipping on all threads:** ahead of every ZIP library to disk, and at level 1 also of ISA-L. In memory, `klauspost/zip` in our parallel loop is ahead on `jar` (we reach 0.91x).
 - **Rust: fastest in 94 of 96 comparisons** with the best rival libraries on Windows, over two series of data sets. One was a tie: unzipping `incompressible` to disk on one thread.
 - **Smallest leads:** data that can't be compressed (from 1.02x) and many small files, such as `jar` and `tiny` (from 1.1x).
-- **Largest leads:** single large files, such as `database` (5x unzipping, 13x zipping), because most rivals keep one file on one thread.
-- **ZIP size:** up to 6.5% smaller than the `zip` crate's. Only `tiny` is 8% larger, because each file carries an exact timestamp.
+- **Largest leads:** single large files, such as `database` (5x unzipping, 17x zipping), because most rivals keep one file on one thread.
+- **ZIP size:** up to 10% smaller than the `zip` crate's. Only `tiny` is noticeably larger (6%), because each file carries an exact timestamp.
 - **Fewer cores:** also ahead on 1, 2 and 4 cores.
-- **Other programs:** at default level, faster than Zipflare and 7-Zip (`-mx1`) in every test on Windows, and 2.1x as fast as `pigz -6` with one text file on Linux.
+- **Other programs:** at default level, faster than Zipflare and 7-Zip (`-mx1`) in every test on Windows but one, and 2.4x as fast as `pigz -6` with one text file on Linux. The exception, Zipflare unzipping `jar`, came from deleting files right before: with pauses in between, fastzip was 4x as fast there.
 
 Where fastzip is weak:
 
-- Zipping on one thread: ISA-L with our wrapper is 1.3 to 5.5 times as fast, and `zipfile-isal` up to 4.3 times, with ZIP files 5 to 15% larger. At level 1, with similar sizes, fastzip reaches 0.4x to 1.0x the fastest.
-- Zipping many small files such as `jar` on all threads: ISA-L with our wrapper is 1.2 times as fast to disk and 1.9 times in memory. At level 1, fastzip is ahead to disk and reaches 0.8x in memory.
+- Zipping on one thread at the default level: ISA-L with our wrapper is 1.3 to 3.2 times as fast, and `zipfile-isal` up to 2.3 times, with ZIP files 6 to 20% larger. At level 1, with similar sizes, fastzip is ahead except for `mixed` in memory (0.96x).
+- Zipping many small files such as `jar` on all threads: ISA-L with our wrapper is 1.2 times as fast to disk and 1.9 times in memory. At level 1, fastzip is ahead to disk and reaches 0.97x in memory.
+- Zipping `logs`, which is very repetitive: slower than fastzip 0.1.1 (0.7x to 0.9x), with an 8% smaller ZIP.
+- Level 9 takes 4 to 6 times as long as the default level, for ZIP files about 2% smaller.
 - Reading `docx` in memory on all threads: 0.91x the best rival.
 - Unzipping `tiny` with `--timestamps`: 0.87x the best rival, which doesn't restore timestamps.
 - Zipping `incompressible` in memory is slower on all threads than on one.
@@ -188,7 +190,7 @@ More scripts, each explained at its top: `cores.py` (fewer cores), `tools.py` (o
 - **Order:** one program at a time in random order. The numbers are medians of at least 2 runs per round.
 - **Settings:** Deflate level 6 or the closest setting for other libraries, fastzip's default. Each library is built on its own, with pinned versions.
 - **Parallel rivals:** libraries without their own threading run in a simple parallel loop over the files, marked `+rayon`.
-- **Listing the files** is part of the time when zipping from disk. The tables here follow that. The older results in RESULTS.md, others.jsonl and most of compare.jsonl, including the 94 of 96, gave most other libraries a finished list, which made fastzip look slower.
-- **Versions:** the tables for zipping from disk use fastzip after 0.1.1, with a faster folder search.
+- **Listing the files** is part of the time when zipping from disk. The tables here follow that. The older results in RESULTS.md, others.jsonl and most of compare.jsonl gave most other libraries a finished list, which made fastzip look slower. In the 94 of 96, all zipping tests include it.
+- **Versions:** all zipping tests use fastzip after 0.1.1, with a faster folder search and the `zmash` compressor. For these, fastzip and the main Rust rivals were built with Rust 1.101. Unzipping hasn't changed since and wasn't measured again.
 - **Warm-up:** Java, .NET and Node.js libraries get an untimed run first.
 - **Checks:** unzipped files are compared with the originals, and written archives are read again with Python.

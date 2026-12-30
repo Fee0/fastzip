@@ -125,6 +125,7 @@ dependencies = [
  "thiserror",
  "unicode-normalization",
  "windows-sys 0.61.2",
+ "zmash",
 ]
 
 [[package]]
@@ -445,3 +446,9 @@ checksum = "eed2df9f5f458664c87437f6758f0d93085b06433bf66b2b84c23c19f3d2012c"
 dependencies = [
  "windows-link 0.101.0",
 ]
+
+[[package]]
+name = "zmash"
+version = "0.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "125e3735fd9fe284b0b2855896796e4c3377bc38799e2693e8d7322a30d0e9a9"

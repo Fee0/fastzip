@@ -18,11 +18,11 @@ Speed from disk to disk on all cores, in MB/s:
 | Unzip a project (4,820 files, 489 MB) | **785** | 528 (`ripzip`, Rust) | **1.5x** |
 | Unzip a database (1 file, 1,056 MB) | **2,018** | 397 (`ripzip`, Rust) | **5.1x** |
 | Unzip a jar (25,142 files, 157 MB) | **71** | 53 (`ripzip`, Rust) | **1.3x** |
-| Zip a project | **786** | 197 (`klauspost/zip`, Go) | **4.0x** |
-| Zip a database | **661** | 72 (`klauspost/zip`, Go) | **9.1x** |
-| Zip a jar | **397** | 255 (`klauspost/zip`, Go) | **1.6x** |
+| Zip a project | **913** | 215 (`klauspost/zip`, Go) | **4.2x** |
+| Zip a database | **824** | 66 (`klauspost/zip`, Go) | **12.5x** |
+| Zip a jar | **346** | 228 (`klauspost/zip`, Go) | **1.5x** |
 
-Libraries without their own threading ran in a simple parallel loop. Zipping on a single thread, `zipfile-isal` for Python is up to 4 times as fast, with ZIP files 5 to 11% larger. Intel's compression library ISA-L, with a ZIP writer we built around it, is also faster on a single thread, and at zipping the jar unless fastzip runs at level 1.
+Libraries without their own threading ran in a simple parallel loop. Zipping on a single thread at the default level, `zipfile-isal` for Python is up to 2.3 times as fast, with ZIP files 11 to 15% larger. Intel's compression library ISA-L, with a ZIP writer we built around it, is also faster there, and at zipping the jar on all cores. At level 1, fastzip is ahead of both in nearly every test.
 
 8-core Intel i7-7820X, Windows 10. [Method and all results](bench/README.md)
 

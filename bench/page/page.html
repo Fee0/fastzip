@@ -68,7 +68,7 @@ ul{padding-left:20px;max-width:72ch}li{margin:7px 0}code{overflow-wrap:anywhere}
 </div></div>
 <div class="band rule"><div class="in">
 <h2>Against Zipflare and 7-Zip</h2>
-<p>Whole programs including start-up, in MB/s. 7-Zip runs at its fastest setting (<code>-mx1</code>); fastzip’s ZIP is the smallest in both cases, by about 1% (mixed) and 7% (database).</p>
+<p>Whole programs including start-up, in MB/s. 7-Zip runs at its fastest setting (<code>-mx1</code>); fastzip’s ZIP is the smallest in both cases, by about 5% (mixed) and 8% (database).</p>
 <div class="grid" id="tools"></div>
 <p class="small mute">Zipflare is quick with ZIPs it made itself, but much slower with a large file from another tool. Unzipping the mixed project is left out: that script deletes folders right before timing, which disturbed the results.</p>
 </div></div>
@@ -80,7 +80,7 @@ ul{padding-left:20px;max-width:72ch}li{margin:7px 0}code{overflow-wrap:anywhere}
 <div class="band rule"><div class="in">
 <h2>How this was measured</h2>
 <ul>
-<li>Intel i7-7820X with 8 cores and 16 threads, Windows 10, 64 GB RAM, on 29 December 2026. The tests with fewer cores ran on this computer too, with programs restricted to some of its cores. A real small computer also has less cache and slower memory, so its numbers will differ.</li>
+<li>Intel i7-7820X with 8 cores and 16 threads, Windows 10, 64 GB RAM, on 29 December 2026; all zipping tests on 30 December. The tests with fewer cores ran on this computer too, with programs restricted to some of its cores. A real small computer also has less cache and slower memory, so its numbers will differ.</li>
 <li>One program at a time, in random order, over 3 to 5 rounds (2 to 5 or more timed runs in each). Input files were already in memory cache.</li>
 <li>Rivals are the fastest libraries from an earlier run of more than 30 libraries on seven other data sets, so a library that is only fast on these files could be missing.</li>
 <li>“+rayon” means our benchmark runs the library in a simple parallel loop, so one large file stays on one thread there. <code>ripzip</code>, <code>ldeflate</code> and <code>lzip-parallel</code> divide the work themselves.</li>
@@ -108,8 +108,8 @@ const G=[['read',false,'Unzip in memory,','one thread'],['read',true,'Unzip in m
 const tip=$('tip');
 const svg=$('lead');
 const draw=()=>{const W=svg.clientWidth,nar=W<760,rows=nar?[G.slice(0,2),G.slice(2,4),G.slice(4)]:[G],H=nar?210:360,P=nar?56:52;let o='',Y=0;
- for(const R of rows){const left=30,n=R.reduce((s,g)=>s+g.c.length,0),gap=nar?26:22,bw=(W-left-gap*(R.length-1))/Math.max(n,nar?12:0),top=Y+24,bot=Y+H-P,lg=Math.log2(14),y=k=>bot-26-(bot-26-top)*Math.log2(k)/lg;
-  for(const t of [1,2,4,8])o+=`<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(${t===1?'--ink':'--line'})"/><text class="m" x="0" y="${y(t)+4}">${t}×</text>`;
+ for(const R of rows){const left=30,n=R.reduce((s,g)=>s+g.c.length,0),gap=nar?26:22,bw=(W-left-gap*(R.length-1))/Math.max(n,nar?12:0),top=Y+24,bot=Y+H-P,lg=Math.log2(20),y=k=>bot-26-(bot-26-top)*Math.log2(k)/lg;
+  for(const t of [1,2,4,8,16])o+=`<line x1="${left}" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="var(${t===1?'--ink':'--line'})"/><text class="m" x="0" y="${y(t)+4}">${t}×</text>`;
   let X=left;for(const {g,c} of R){const w0=Math.max(bw*c.length,nar?0:96);c.forEach((e,i)=>{const bx=X+i*bw+1,y1=y(Math.max(e.k,1)),h=Math.abs(y(e.k)-y(1));
     o+=`<rect x="${bx}" y="${y1}" width="${Math.max(bw-2,2)}" height="${h}" fill="var(${e.k>1?'--us':'--ink'})"/><rect data-i="${L.indexOf(e)}" x="${bx-1}" y="${top-14}" width="${bw}" height="${bot-top+14}" fill="transparent"/>`;
     if(e===hi||e===lo)o+=`<text x="${bx+bw/2}" y="${e===hi?y1-6:y(e.k)+15}" text-anchor="${e===hi?'start':'end'}" style="font-weight:600">${x(e.k)} ${e===hi?'':SET[e.set]}</text>`});

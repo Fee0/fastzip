@@ -1,8 +1,10 @@
 """Fills page.html with the results and writes index.html, one page without other files: python build.py"""
 import json,random,statistics as st,sys,pathlib
 P=pathlib.Path(__file__).resolve().parent; B=P.parent
-# These lines are the run of 2026-12-29 with the new sets.
-L=[json.loads(l) for l in open(B/'results/compare.jsonl')][63:103]
+# These lines are the run of 2026-12-29 with the new sets. Zipping was measured again on 2026-12-30, after fastzip changed its compressor.
+L=[json.loads(l) for l in open(B/'results/compare.jsonl')]
+key=lambda r:(r['op'],r['set'],r['mt'])
+again={key(r):r for r in L[107:]}; L=[again.get(key(r),r) for r in L[63:103]]
 random.seed(1); cases=[]
 for r in L:
     m=r['mbps']; o=next(iter(m)); riv=max((v for v in m if v!=o),key=lambda v:m[v]['median']); T,U=m[o]['times'],m[riv]['times']
@@ -19,7 +21,9 @@ for r in R:
 rows={k:v for k,v in rows.items()}
 compat={'total':len({r['lib'] for r in R}),'rows':sorted(rows.items())}
 times={}
-for r in map(json.loads,open(B/'results/cores.jsonl')): times.setdefault((r['op'],r['set'],r['who'],r['cores'],r['threads']),[]).extend(r['times'])
+for r in map(json.loads,open(B/'results/cores.jsonl')):
+    if r['op']=='create' and r['started']<'2026-12-30': continue
+    times.setdefault((r['op'],r['set'],r['who'],r['cores'],r['threads']),[]).extend(r['times'])
 import importlib; sys.path.insert(0,str(B)); MB=importlib.import_module('run').MANIFEST
 cores=[{'op':o,'set':s,'who':w,'c':c,'t':t,'v':MB[s]['bytes']/1e6/st.median(x)} for (o,s,w,c,t),x in sorted(times.items())]
 d=json.dumps({'cores':cores,'cases':cases,'sizes':sizes,'tools':tools,'compat':compat},separators=(',',':'))
