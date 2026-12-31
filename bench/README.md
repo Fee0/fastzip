@@ -131,7 +131,7 @@ Where fastzip is weak:
 
 - Zipping on one thread at the default level: ISA-L with our wrapper is 1.3 to 3.2 times as fast, and `zipfile-isal` up to 2.3 times, with ZIP files 6 to 20% larger. At level 1, with similar sizes, fastzip is ahead except for `mixed` in memory (0.96x).
 - Zipping many small files such as `jar` on all threads: ISA-L with our wrapper is 1.2 times as fast to disk and 1.9 times in memory. At level 1, fastzip is ahead to disk and reaches 0.97x in memory.
-- Zipping `logs`, which is very repetitive: slower than fastzip 0.1.1 (0.7x to 0.9x), with an 8% smaller ZIP.
+- Zipping `logs`, which is very repetitive: slower than with fastzip 0.1.1 (0.7x to 0.9x), with an 8% smaller ZIP.
 - Level 9 takes 4 to 6 times as long as the default level, for ZIP files about 2% smaller.
 - Reading `docx` in memory on all threads: 0.91x the best rival.
 - Unzipping `tiny` with `--timestamps`: 0.87x the best rival, which doesn't restore timestamps.
@@ -191,6 +191,6 @@ More scripts, each explained at its top: `cores.py` (fewer cores), `tools.py` (o
 - **Settings:** Deflate level 6 or the closest setting for other libraries, fastzip's default. Each library is built on its own, with pinned versions.
 - **Parallel rivals:** libraries without their own threading run in a simple parallel loop over the files, marked `+rayon`.
 - **Listing the files** is part of the time when zipping from disk. The tables here follow that. The older results in RESULTS.md, others.jsonl and most of compare.jsonl gave most other libraries a finished list, which made fastzip look slower. In the 94 of 96, all zipping tests include it.
-- **Versions:** all zipping tests use fastzip after 0.1.1, with a faster folder search and the `zmash` compressor. For these, fastzip and the main Rust rivals were built with Rust 1.101. Unzipping hasn't changed since and wasn't measured again.
+- **Versions:** all zipping tests use the code of fastzip 0.2.0, which has a faster folder search and the `zmash` compressor. For these, fastzip and the main Rust rivals were built with Rust 1.101. Unzipping hasn't changed since and wasn't measured again.
 - **Warm-up:** Java, .NET and Node.js libraries get an untimed run first.
 - **Checks:** unzipped files are compared with the originals, and written archives are read again with Python.
